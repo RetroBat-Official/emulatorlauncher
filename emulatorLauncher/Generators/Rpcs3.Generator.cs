@@ -60,9 +60,26 @@ namespace EmulatorLauncher
             {
                 if (Directory.Exists(rom))
                 {
-                    rom = Directory.GetFiles(rom, "EBOOT.BIN", SearchOption.AllDirectories).FirstOrDefault();
+                    string gameFolder = rom;
 
-                    if (!File.Exists(rom))
+                    // Update, DLC and PSN packages (.pkg) of the folder, installed before launch
+                    LoadFolderPackages(gameFolder);
+
+                    rom = Directory.GetFiles(gameFolder, "EBOOT.BIN", SearchOption.AllDirectories).FirstOrDefault();
+
+                    // Disc image with its packages
+                    if (rom == null)
+                        rom = Directory.GetFiles(gameFolder, "*.iso").FirstOrDefault();
+
+                    // PSN game: launched with the title id of its game package
+                    if (rom == null)
+                    {
+                        var game = _ps3Packages.FirstOrDefault(p => p.Kind == Ps3PackageKind.Game);
+                        if (game != null)
+                            rom = "%RPCS3_GAMEID%:" + game.TitleId;
+                    }
+
+                    if (rom == null)
                         throw new ApplicationException("Unable to find any game in the provided folder");
                 }
 
@@ -215,6 +232,10 @@ namespace EmulatorLauncher
                     Arguments = argsfirmware,
                 };
             }
+
+            // Install the packages of the game folder not yet installed
+            if (_squashfsDev_hdd0Path == null)
+                InstallFolderPackages(exe, path, Path.Combine(savesPath, "dev_hdd0"), rom);
 
             if (FileTools.IsExtension(rom, ".lnk"))
             {
