@@ -1203,7 +1203,16 @@ namespace EmulatorLauncher.Libretro
                 var res = GetTargetScreenResolution();
                 retroarchConfig["video_fullscreen_x"] = res.Width.ToString();
                 retroarchConfig["video_fullscreen_y"] = res.Height.ToString();
-                retroarchConfig["video_refresh_rate"] = res.DisplayFrequency.ToString("N6", System.Globalization.CultureInfo.InvariantCulture);
+                
+double preciseRefreshRate =
+    ScreenResolution.GetPreciseRefreshRate(
+        res.DeviceName,
+        res.DisplayFrequency);
+
+retroarchConfig["video_refresh_rate"] =
+    preciseRefreshRate.ToString(
+        "F6",
+        System.Globalization.CultureInfo.InvariantCulture);
 
                 if (!Program.IsMonitorIndexSet)
                 {

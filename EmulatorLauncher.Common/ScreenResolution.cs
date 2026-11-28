@@ -38,7 +38,150 @@ namespace EmulatorLauncher.Common
             get { return GetCurrentResolution(null); }
         }
 
-        public static ScreenResolution GetCurrentResolution(string deviceName)
+        
+
+
+public static double GetPreciseRefreshRate(string deviceName, double fallback)
+{
+    try
+    {
+        const uint QDC_ONLY_ACTIVE_PATHS = 0x00000002;
+        const int ERROR_SUCCESS = 0;
+        const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+        uint pathCount;
+        uint modeCount;
+
+        int result = GetDisplayConfigBufferSizes(
+            QDC_ONLY_ACTIVE_PATHS,
+            out pathCount,
+            out modeCount);
+
+        if (result != ERROR_SUCCESS)
+            return fallback;
+
+        CCD_PATH_INFO[] paths;
+        CCD_MODE_INFO[] modes;
+
+        while (true)
+        {
+            paths = new CCD_PATH_INFO[pathCount];
+            modes = new CCD_MODE_INFO[modeCount];
+
+            uint actualPathCount = pathCount;
+            uint actualModeCount = modeCount;
+
+            result = QueryDisplayConfig(
+                QDC_ONLY_ACTIVE_PATHS,
+                ref actualPathCount,
+                paths,
+                ref actualModeCount,
+                modes,
+                IntPtr.Zero);
+
+            if (result == ERROR_SUCCESS)
+            {
+                pathCount = actualPathCount;
+                modeCount = actualModeCount;
+                break;
+            }
+
+            if (result != ERROR_INSUFFICIENT_BUFFER)
+                return fallback;
+
+            result = GetDisplayConfigBufferSizes(
+                QDC_ONLY_ACTIVE_PATHS,
+                out pathCount,
+                out modeCount);
+
+            if (result != ERROR_SUCCESS)
+                return fallback;
+        }
+
+        for (int i = 0; i < pathCount; i++)
+        {
+            CCD_SOURCE_DEVICE_NAME sourceName =
+                new CCD_SOURCE_DEVICE_NAME();
+
+            sourceName.type = 1;
+            sourceName.size =
+                (uint)Marshal.SizeOf(typeof(CCD_SOURCE_DEVICE_NAME));
+
+            sourceName.adapterId = paths[i].sourceInfo.adapterId;
+            sourceName.id = paths[i].sourceInfo.id;
+
+            result = DisplayConfigGetDeviceInfo(ref sourceName);
+
+            if (result != ERROR_SUCCESS)
+                continue;
+
+            string targetDeviceName = string.IsNullOrEmpty(deviceName)
+                ? Screen.PrimaryScreen.DeviceName
+                : deviceName;
+
+            if (!string.Equals(
+                sourceName.viewGdiDeviceName,
+                targetDeviceName,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            uint index = paths[i].targetInfo.modeInfoIdx;
+
+            if (index >= modeCount)
+                return fallback;
+
+            CCD_MODE_INFO mode = modes[index];
+
+            // 2 = DISPLAYCONFIG_MODE_INFO_TYPE_TARGET
+            if (mode.infoType != 2)
+                return fallback;
+
+            uint numerator =
+                mode.targetMode.targetVideoSignalInfo.vSyncFreq.Numerator;
+
+            uint denominator =
+                mode.targetMode.targetVideoSignalInfo.vSyncFreq.Denominator;
+
+            if (denominator == 0 || numerator == 0)
+                return fallback;
+
+            double refreshRate = (double)numerator / denominator;
+
+            if (refreshRate < 10.0 || refreshRate > 1000.0)
+                return fallback;
+
+            // Force approximately 59.95 Hz to exactly 60 Hz.
+            if (Math.Abs(refreshRate - 59.95) < 0.02)
+            {
+                refreshRate = 60.0;
+            }
+
+            SimpleLogger.Instance.Info(
+                "[ScreenResolution] Precise refresh rate for " +
+                deviceName + ": " +
+                numerator + "/" + denominator + " = " +
+                refreshRate.ToString(
+                    "F6",
+                    System.Globalization.CultureInfo.InvariantCulture));
+
+            return refreshRate;
+        }
+    }
+    catch (Exception ex)
+    {
+        SimpleLogger.Instance.Warning(
+            "[ScreenResolution] Precise refresh detection failed: " +
+            ex.Message);
+    }
+
+    return fallback;
+}
+
+public static ScreenResolution GetCurrentResolution(string deviceName)
+
+
         {
             DEVMODE mode = new DEVMODE();
             mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
@@ -338,6 +481,25 @@ namespace EmulatorLauncher.Common
         const int ENUM_REGISTRY_SETTINGS = -2;
         const int DISP_CHANGE_SUCCESSFUL = 0;
 
+[DllImport("user32.dll")]
+private static extern int GetDisplayConfigBufferSizes(
+    uint flags,
+    out uint numPathArrayElements,
+    out uint numModeInfoArrayElements);
+
+[DllImport("user32.dll")]
+private static extern int QueryDisplayConfig(
+    uint flags,
+    ref uint numPathArrayElements,
+    [Out] CCD_PATH_INFO[] pathArray,
+    ref uint numModeInfoArrayElements,
+    [Out] CCD_MODE_INFO[] modeInfoArray,
+    IntPtr currentTopologyId);
+
+[DllImport("user32.dll")]
+private static extern int DisplayConfigGetDeviceInfo(
+    ref CCD_SOURCE_DEVICE_NAME requestPacket);
+
         [DllImport("user32.dll")]
         static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DEVMODE devMode);
 
@@ -380,6 +542,107 @@ namespace EmulatorLauncher.Common
             CDS_NORESET = 0x10000000
         }
 
+        
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_LUID
+{
+    public uint LowPart;
+    public int HighPart;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_RATIONAL
+{
+    public uint Numerator;
+    public uint Denominator;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_2DREGION
+{
+    public uint cx;
+    public uint cy;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_VIDEO_SIGNAL_INFO
+{
+    public ulong pixelRate;
+    public CCD_RATIONAL hSyncFreq;
+    public CCD_RATIONAL vSyncFreq;
+    public CCD_2DREGION activeSize;
+    public CCD_2DREGION totalSize;
+    public uint videoStandard;
+    public uint scanLineOrdering;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_TARGET_MODE
+{
+    public CCD_VIDEO_SIGNAL_INFO targetVideoSignalInfo;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_SOURCE_INFO
+{
+    public CCD_LUID adapterId;
+    public uint id;
+    public uint modeInfoIdx;
+    public uint statusFlags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_TARGET_INFO
+{
+    public CCD_LUID adapterId;
+    public uint id;
+    public uint modeInfoIdx;
+    public int outputTechnology;
+    public int rotation;
+    public int scaling;
+    public CCD_RATIONAL refreshRate;
+    public int scanLineOrdering;
+    public int targetAvailable;
+    public uint statusFlags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+private struct CCD_PATH_INFO
+{
+    public CCD_SOURCE_INFO sourceInfo;
+    public CCD_TARGET_INFO targetInfo;
+    public uint flags;
+}
+
+[StructLayout(LayoutKind.Explicit, Size = 64)]
+private struct CCD_MODE_INFO
+{
+    [FieldOffset(0)]
+    public uint infoType;
+
+    [FieldOffset(4)]
+    public uint id;
+
+    [FieldOffset(8)]
+    public CCD_LUID adapterId;
+
+    [FieldOffset(16)]
+    public CCD_TARGET_MODE targetMode;
+}
+
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+private struct CCD_SOURCE_DEVICE_NAME
+{
+    public uint type;
+    public uint size;
+    public CCD_LUID adapterId;
+    public uint id;
+
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+    public string viewGdiDeviceName;
+}
+        
         [StructLayout(LayoutKind.Sequential)]
         struct DEVMODE
         {
