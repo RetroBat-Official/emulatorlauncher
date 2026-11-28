@@ -542,8 +542,6 @@ private static extern int DisplayConfigGetDeviceInfo(
             CDS_NORESET = 0x10000000
         }
 
-        
-
 [StructLayout(LayoutKind.Sequential)]
 private struct CCD_LUID
 {
