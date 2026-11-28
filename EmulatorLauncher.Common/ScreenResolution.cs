@@ -38,13 +38,10 @@ namespace EmulatorLauncher.Common
             get { return GetCurrentResolution(null); }
         }
 
-        
-
-
-public static double GetPreciseRefreshRate(string deviceName, double fallback)
-{
+        public static double GetPreciseRefreshRate(string deviceName, double fallback)
+        {
     try
-    {
+        {
         const uint QDC_ONLY_ACTIVE_PATHS = 0x00000002;
         const int ERROR_SUCCESS = 0;
         const int ERROR_INSUFFICIENT_BUFFER = 122;
