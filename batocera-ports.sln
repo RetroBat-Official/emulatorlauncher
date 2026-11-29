@@ -67,6 +67,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "batocera-services", "batoce
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "x64controllers", "x64controllers\x64controllers.csproj", "{43EC6F2E-C62A-414F-8C0E-AAB1F799E70F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "retrobat-support", "retrobat-support\retrobat-support.csproj", "{A755ECDF-2EC7-420E-883E-4858E42D903F}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Éléments de solution", "Éléments de solution", "{BC1E3FFC-8D18-426E-ACEE-C21BE22AAC68}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "scripts", "scripts", "{92C87EA0-6822-4CF0-AB79-B340ABEB25E8}"
@@ -256,6 +258,18 @@ Global
 		{43EC6F2E-C62A-414F-8C0E-AAB1F799E70F}.Release|x64.Build.0 = Release|x64
 		{43EC6F2E-C62A-414F-8C0E-AAB1F799E70F}.Release|x86.ActiveCfg = Release|x64
 		{43EC6F2E-C62A-414F-8C0E-AAB1F799E70F}.Release|x86.Build.0 = Release|x64
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Debug|x64.ActiveCfg = Debug|x64
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Debug|x64.Build.0 = Debug|x64
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Debug|x86.ActiveCfg = Debug|x86
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Debug|x86.Build.0 = Debug|x86
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Release|x64.ActiveCfg = Release|x64
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Release|x64.Build.0 = Release|x64
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Release|x86.ActiveCfg = Release|x86
+		{A755ECDF-2EC7-420E-883E-4858E42D903F}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
