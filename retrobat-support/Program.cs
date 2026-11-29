@@ -17,6 +17,9 @@ namespace retrobat_support
         {
             string workPath = null;
 
+            // Zip entries with "/" instead of backslashes (needs .NET 4.6.1+, ignored before)
+            SetAppContextSwitch("Switch.System.IO.Compression.ZipFile.UseBackslash", false);
+
             try
             {
                 string localPath = Path.GetDirectoryName(typeof(Program).Assembly.Location); // emulationstation folder
@@ -113,6 +116,18 @@ namespace retrobat_support
                     catch { }
                 }
             }
+        }
+
+        // AppContext does not exist in .NET 4.0 : call it by reflection
+        static void SetAppContextSwitch(string name, bool value)
+        {
+            try
+            {
+                var appContext = Type.GetType("System.AppContext");
+                if (appContext != null)
+                    appContext.GetMethod("SetSwitch").Invoke(null, new object[] { name, value });
+            }
+            catch { }
         }
     }
 }
