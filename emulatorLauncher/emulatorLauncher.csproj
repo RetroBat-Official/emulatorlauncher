@@ -630,8 +630,14 @@
     <Compile Include="Generators\Rpcs3.Guns.cs">
       <DependentUpon>Rpcs3.Generator.cs</DependentUpon>
     </Compile>
+    <Compile Include="Generators\Rpcs3.Packages.cs">
+      <DependentUpon>Rpcs3.Generator.cs</DependentUpon>
+    </Compile>
     <Compile Include="Generators\Ruffle.Generator.cs" />
     <Compile Include="Generators\Ryujinx.Generator.cs" />
+    <Compile Include="Generators\Ryujinx.Content.cs">
+      <DependentUpon>Ryujinx.Generator.cs</DependentUpon>
+    </Compile>
     <Compile Include="Generators\Ryujinx.Controllers.cs">
       <DependentUpon>Ryujinx.Generator.cs</DependentUpon>
     </Compile>

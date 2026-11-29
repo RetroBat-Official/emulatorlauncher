@@ -84,6 +84,7 @@ namespace EmulatorLauncher
                 try { File.Delete(jsonFiletoDelete); } catch { }
 
             SetupConfiguration(setupPath, path);
+            ConfigureUpdatesAndDlc(setupPath, rom);
 
             var commandArray = new List<string>();
 
@@ -351,6 +352,9 @@ namespace EmulatorLauncher
         public override void Cleanup()
         {
             base.Cleanup();
+
+            // Updates and DLC disabled for this launch
+            RestoreDisabledContent();
 
             // Restore game directories size in case it was changed by the user
             if (!string.IsNullOrEmpty(_confPath) && File.Exists(_confPath))
