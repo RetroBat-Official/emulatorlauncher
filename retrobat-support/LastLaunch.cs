@@ -53,7 +53,7 @@ namespace retrobat_support
             }
         }
 
-        // emulatorLauncher.log : "[Startup] Loading configuration." opens a session, "[Running] <exe> <args>" starts the emulator
+        // emulatorLauncher.log : "[Startup] <command line> -system <system>" opens a game session, "[Running] <exe> <args>" starts the emulator
         static bool FindLastSession(string launcherLog, out string exe, out DateTime sessionStart)
         {
             exe = null;
@@ -67,12 +67,15 @@ namespace retrobat_support
             using (var reader = new StreamReader(fs))
                 lines = reader.ReadToEnd().Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
 
+            // Game launches only : ES also starts emulatorLauncher for tools (-updatestores at each ES start...)
+            Predicate<string> isGameStart = l => l.Contains("[Startup] ") && l.Contains(" -system ");
+
             int running = Array.FindLastIndex(lines, l => l.Contains("[Running] "));
             if (running < 0)
                 return false;
 
-            // The last session stopped before starting an emulator : older files are not relevant
-            if (Array.FindLastIndex(lines, l => l.Contains("[Startup] Loading configuration.")) > running)
+            // The last game stopped before starting an emulator (missing bios...) : older files are not relevant
+            if (Array.FindLastIndex(lines, isGameStart) > running)
                 return false;
 
             string command = lines[running].Substring(lines[running].IndexOf("[Running] ") + "[Running] ".Length).Trim();
@@ -82,7 +85,7 @@ namespace retrobat_support
 
             exe = command.Substring(0, exeEnd + 4).Trim('"');
 
-            int start = Array.FindLastIndex(lines, running, l => l.Contains("[Startup] Loading configuration."));
+            int start = Array.FindLastIndex(lines, running, isGameStart);
             if (start < 0 || !TryGetDate(lines[start], out sessionStart))
                 TryGetDate(lines[running], out sessionStart);
 
