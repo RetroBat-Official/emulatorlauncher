@@ -954,6 +954,33 @@ namespace EmulatorLauncher
             var res = screen != null ? ScreenResolution.GetCurrentResolution(screen.DeviceName) : null;
             return res ?? ScreenResolution.CurrentResolution;
         }
+
+        /// <summary>
+        /// Refresh rate of the target screen for a display mode (current mode when null).
+        /// Exact rate (e.g. 59.94) when the mode is the current one, else the integer rate of the mode.
+        /// </summary>
+        public static double GetTargetRefreshRate(ScreenResolution mode = null)
+        {
+            var current = GetTargetScreenResolution();
+            if (mode == null)
+                mode = current;
+
+            double rate = mode.DisplayFrequency;
+
+            bool isCurrentMode = mode.Width == current.Width && mode.Height == current.Height &&
+                mode.DisplayFrequency == current.DisplayFrequency && mode.Interlaced == current.Interlaced;
+
+            if (isCurrentMode)
+            {
+                // EnumDisplaySettings only returns an integer (59 for 59.94 Hz)
+                double exact = Displays.GetRefreshRate(current.DeviceName);
+                if (Math.Abs(exact - rate) < 1)
+                    rate = exact;
+            }
+
+            SimpleLogger.Instance.Info("[Generator] Refresh rate : " + rate.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture) + " Hz");
+            return rate;
+        }
         #endregion
 
         #region language
