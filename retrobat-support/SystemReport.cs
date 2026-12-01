@@ -118,7 +118,7 @@ namespace retrobat_support
             return sb.ToString();
         }
 
-        // batocera-systems.exe output, systems with games first
+        // batocera-systems.exe output : missing / invalid files of the systems with games first
         public static string GetMissingBios(string tool, IEnumerable<string> systemsWithGames)
         {
             if (!File.Exists(tool))
@@ -146,31 +146,41 @@ namespace retrobat_support
                 return "Error : " + ex.Message;
             }
 
-            // Sections start with "> system"
-            var withGames = new StringBuilder();
-            var others = new List<string>();
-            var games = new HashSet<string>(systemsWithGames, StringComparer.OrdinalIgnoreCase);
+            // Sections : "> system" then "MISSING|INVALID|OPTIONAL <md5> <file>" lines
+            var sections = new List<KeyValuePair<string, List<string>>>();
+            int optional = 0;
 
-            string current = null;
             foreach (var line in output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
             {
                 if (line.StartsWith("> "))
-                {
-                    current = line.Substring(2).Trim();
-                    if (!games.Contains(current))
-                        others.Add(current);
-                }
-
-                if (current != null && games.Contains(current))
-                    withGames.AppendLine(line);
+                    sections.Add(new KeyValuePair<string, List<string>>(line.Substring(2).Trim(), new List<string>()));
+                else if (sections.Count > 0 && (line.StartsWith("MISSING") || line.StartsWith("INVALID")))
+                    sections[sections.Count - 1].Value.Add(line);
+                else if (line.StartsWith("OPTIONAL"))
+                    optional++;
             }
+
+            var games = new HashSet<string>(systemsWithGames, StringComparer.OrdinalIgnoreCase);
+            var withGames = sections.Where(s => s.Value.Count > 0 && games.Contains(s.Key)).ToList();
+            var others = sections.Where(s => s.Value.Count > 0 && !games.Contains(s.Key)).Select(s => s.Key).ToArray();
 
             var sb = new StringBuilder();
             sb.AppendLine("[Systems with games]");
-            sb.AppendLine(withGames.Length == 0 ? "No missing or invalid bios" : withGames.ToString());
+            if (withGames.Count == 0)
+                sb.AppendLine("No missing or invalid bios");
+
+            foreach (var section in withGames)
+            {
+                sb.AppendLine("> " + section.Key);
+                foreach (var line in section.Value)
+                    sb.AppendLine(line);
+            }
+
             sb.AppendLine();
             sb.AppendLine("[Other systems with missing or invalid bios]");
-            sb.AppendLine(string.Join(", ", others.ToArray()));
+            sb.AppendLine(others.Length == 0 ? "None" : string.Join(", ", others));
+            sb.AppendLine();
+            sb.AppendLine("Optional files not found (not required) : " + optional);
             return sb.ToString();
         }
 
@@ -186,7 +196,7 @@ namespace retrobat_support
                         {
                             object value = obj[property];
                             if (value != null)
-                                sb.AppendLine(property + " : " + value);
+                                sb.AppendLine(property + " : " + FormatWmiValue(value));
                         }
                     }
                 }
@@ -197,6 +207,19 @@ namespace retrobat_support
             }
         }
 
+        // WMI dates look like "20261107000000.000000-000"
+        static string FormatWmiValue(object value)
+        {
+            string text = value.ToString();
+            if (text.Length == 25 && text[14] == '.')
+            {
+                try { return ManagementDateTimeConverter.ToDateTime(text).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
+                catch { }
+            }
+
+            return text;
+        }
+
         static void AppendMemory(StringBuilder sb)
         {
             try
@@ -204,7 +227,7 @@ namespace retrobat_support
                 using (var searcher = new ManagementObjectSearcher("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem"))
                 {
                     foreach (ManagementObject obj in searcher.Get())
-                        sb.AppendLine("Memory : " + (Convert.ToUInt64(obj["TotalPhysicalMemory"]) / (1024 * 1024 * 1024)) + " GB");
+                        sb.AppendLine("Memory : " + (Convert.ToUInt64(obj["TotalPhysicalMemory"]) / (1024.0 * 1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture) + " GB");
                 }
             }
             catch { }

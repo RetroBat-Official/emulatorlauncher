@@ -53,7 +53,7 @@ namespace retrobat_support
                 zip.AddFile(Path.Combine(homePath, "es_launch_stderr.log"), "logs");
                 zip.AddFile(Path.Combine(localPath, "emulatorLauncher.log"), "logs");
                 zip.AddFile(Path.Combine(localPath, "emulatorLauncher.log.old"), "logs");
-                zip.AddFile(Path.Combine(localPath, "es-update.log"), "logs");
+                zip.AddFile(Path.Combine(localPath, "es-update.log"), "logs", null, 256 * 1024); // mostly download progress
                 zip.AddFile(Path.Combine(Path.GetTempPath(), "launch_error.log"), "logs");
 
                 // RetroBat and EmulationStation configuration
@@ -81,7 +81,7 @@ namespace retrobat_support
                 }
 
                 // Configuration and logs of the last standalone emulator
-                LastLaunch.AddEmulatorFiles(zip, Path.Combine(localPath, "emulatorLauncher.log"), retroarchPath);
+                LastLaunch.AddEmulatorFiles(zip, Path.Combine(localPath, "emulatorLauncher.log"), retroarchPath, romsPath);
 
                 // Reports
                 var romFolders = SystemReport.GetRomFolders(romsPath);

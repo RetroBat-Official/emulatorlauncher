@@ -18,6 +18,9 @@ namespace retrobat_support
         // Inside log lines and urls : password=xxx, token: xxx, &token=xxx
         static readonly Regex InlineValue = new Regex(@"(?<k>\b[\w.\-]*(?:password|passwd|token|api_?key|secret)\b[ \t]*[=:][ \t]*)(?<v>""[^""\r\n]*""|[^\s,;&""]+)", RegexOptions.IgnoreCase);
 
+        // RetroAchievements requests : password, token and web API key (?p=, &t=, &y=)
+        static readonly Regex RetroAchievementsUrl = new Regex(@"(?<=(?:retroachievements\.org|\br=login2?\b)[^\s""']*[?&](?:p|t|y)=)[^&\s""'#]+", RegexOptions.IgnoreCase);
+
         // Authorization headers
         static readonly Regex Bearer = new Regex(@"(Bearer\s+)[A-Za-z0-9\-._~+/]+=*", RegexOptions.IgnoreCase);
 
@@ -29,6 +32,7 @@ namespace retrobat_support
             text = XmlSetting.Replace(text, "$1***$2");
             text = KeyValueLine.Replace(text, m => m.Groups["v"].Value.Trim('"', '\'').Length == 0 ? m.Value : m.Groups["k"].Value + "***" + m.Groups["e"].Value);
             text = InlineValue.Replace(text, m => m.Groups["v"].Value.Trim('"').Length == 0 || m.Groups["v"].Value == "***" ? m.Value : m.Groups["k"].Value + "***");
+            text = RetroAchievementsUrl.Replace(text, "***");
             text = Bearer.Replace(text, "$1***");
 
             return MaskUserName(text);

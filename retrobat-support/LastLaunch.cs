@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using EmulatorLauncher.Common;
 
 namespace retrobat_support
@@ -15,13 +16,14 @@ namespace retrobat_support
 
         static readonly string[] Extensions = { ".ini", ".cfg", ".conf", ".toml", ".json", ".xml", ".yml", ".yaml", ".log", ".txt" };
 
-        public static void AddEmulatorFiles(SupportFolder zip, string launcherLog, string retroarchPath)
+        public static void AddEmulatorFiles(SupportFolder zip, string launcherLog, string retroarchPath, string romsPath)
         {
             try
             {
                 string exe;
+                string arguments;
                 DateTime sessionStart;
-                if (!FindLastSession(launcherLog, out exe, out sessionStart))
+                if (!FindLastSession(launcherLog, out exe, out arguments, out sessionStart))
                     return;
 
                 string emulatorPath = Path.GetDirectoryName(exe);
@@ -29,23 +31,37 @@ namespace retrobat_support
                     return;
 
                 // RetroArch files are already in config\retroarch
-                if (!string.IsNullOrEmpty(retroarchPath) && emulatorPath.StartsWith(retroarchPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                if (IsUnder(emulatorPath, retroarchPath))
                     return;
+
+                // Emulator folder, then folders given on the command line (ex : Ryujinx -r saves\switch\ryujinx\portable)
+                var roots = new List<string> { emulatorPath };
+                foreach (var dir in GetFolderArguments(arguments))
+                {
+                    if (!IsUnder(dir, romsPath) && !roots.Any(r => IsUnder(dir, r)))
+                        roots.Add(dir);
+                }
 
                 // Files written by the generator just before the launch, or by the emulator itself
                 DateTime minDate = sessionStart.AddSeconds(-5);
-
-                var files = new List<string>();
-                CollectFiles(emulatorPath, 0, minDate, files);
-
                 string folder = Path.Combine("emulator", Path.GetFileNameWithoutExtension(exe));
-                foreach (var file in files.Take(MaxFiles))
+                int count = 0;
+
+                foreach (var root in roots)
                 {
-                    string relative = file.Substring(emulatorPath.Length).TrimStart('\\', '/');
-                    zip.AddFile(file, Path.Combine(folder, Path.GetDirectoryName(relative)), Path.GetFileName(relative));
+                    var files = new List<string>();
+                    CollectFiles(root, 0, minDate, files);
+
+                    string target = root == emulatorPath ? folder : Path.Combine(folder, "arguments", Path.GetFileName(root));
+                    foreach (var file in files.Take(MaxFiles - count))
+                    {
+                        string relative = file.Substring(root.Length).TrimStart('\\', '/');
+                        zip.AddFile(file, Path.Combine(target, Path.GetDirectoryName(relative)), Path.GetFileName(relative));
+                        count++;
+                    }
                 }
 
-                SimpleLogger.Instance.Info("[Support] Last emulator : " + exe + ", " + files.Count + " file(s)");
+                SimpleLogger.Instance.Info("[Support] Last emulator : " + exe + ", " + count + " file(s) from " + roots.Count + " folder(s)");
             }
             catch (Exception ex)
             {
@@ -54,9 +70,10 @@ namespace retrobat_support
         }
 
         // emulatorLauncher.log : "[Startup] <command line> -system <system>" opens a game session, "[Running] <exe> <args>" starts the emulator
-        static bool FindLastSession(string launcherLog, out string exe, out DateTime sessionStart)
+        static bool FindLastSession(string launcherLog, out string exe, out string arguments, out DateTime sessionStart)
         {
             exe = null;
+            arguments = null;
             sessionStart = DateTime.MinValue;
 
             if (!File.Exists(launcherLog))
@@ -84,6 +101,7 @@ namespace retrobat_support
                 return false;
 
             exe = command.Substring(0, exeEnd + 4).Trim('"');
+            arguments = command.Substring(exeEnd + 4).TrimStart('"').Trim();
 
             int start = Array.FindLastIndex(lines, running, isGameStart);
             if (start < 0 || !TryGetDate(lines[start], out sessionStart))
@@ -97,6 +115,50 @@ namespace retrobat_support
         {
             date = DateTime.MinValue;
             return line.Length >= 23 && DateTime.TryParseExact(line.Substring(0, 23), "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        }
+
+        // Quoted or plain arguments that are existing folders ("-r C:\...\portable", "--config=C:\...")
+        static List<string> GetFolderArguments(string arguments)
+        {
+            var ret = new List<string>();
+            if (string.IsNullOrEmpty(arguments))
+                return ret;
+
+            foreach (Match m in Regex.Matches(arguments, "\"([^\"]+)\"|(\\S+)"))
+            {
+                string value = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+
+                int equal = value.IndexOf('=');
+                if (equal > 0)
+                    value = value.Substring(equal + 1).Trim('"');
+
+                try
+                {
+                    if (value.Length < 3 || !Path.IsPathRooted(value) || !Directory.Exists(value))
+                        continue;
+
+                    string dir = Path.GetFullPath(value).TrimEnd('\\', '/');
+
+                    // Never scan a whole drive
+                    if (dir.Length > 3 && !ret.Contains(dir, StringComparer.OrdinalIgnoreCase))
+                        ret.Add(dir);
+                }
+                catch { }
+            }
+
+            return ret;
+        }
+
+        static bool IsUnder(string path, string parent)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(parent))
+                return false;
+
+            path = path.TrimEnd('\\', '/');
+            parent = parent.TrimEnd('\\', '/');
+
+            return path.Equals(parent, StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         }
 
         static void CollectFiles(string path, int depth, DateTime minDate, List<string> files)
