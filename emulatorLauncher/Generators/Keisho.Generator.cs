@@ -16,6 +16,7 @@ namespace EmulatorLauncher
     partial class KeishoGenerator : Generator
     {
         private BezelFiles _bezelFileInfo;
+        private string _retrobatBezelDir;
         private string _path;
         private string _romSet;     // Set selected with --game, null when the archive name is not a set of games.xml
         private string _family;     // Parent set (or the set itself), used to search the controller mappings
@@ -73,6 +74,16 @@ namespace EmulatorLauncher
 
             if (fullscreen)
                 commandArray.Add("--fullscreen");
+
+            // Per-model bezel folders (0.9.64) come before bezel_dir: the RetroBat one for this run only
+            if (!string.IsNullOrEmpty(_retrobatBezelDir))
+            {
+                foreach (string model in new[] { "1", "2", "3" })
+                {
+                    commandArray.Add("--model" + model + "-bezel-dir");
+                    commandArray.Add("\"" + _retrobatBezelDir + "\"");
+                }
+            }
 
             if (!string.IsNullOrEmpty(_romSet))
             {
@@ -269,7 +280,7 @@ namespace EmulatorLauncher
         }
 
         /// <summary>
-        /// Keisho searches <set>.png, <parent>.png then default.png in bezel_dir: the RetroBat bezel is copied as default.png
+        /// Keisho searches <set>.png, <family>.png then default.png in the bezel folder: the RetroBat bezel is copied as default.png
         /// to a folder used only by RetroBat, so that the user bezels folder of the emulator is never changed.
         /// </summary>
         private void SetupBezel(IniFile ini, string path)
@@ -286,6 +297,7 @@ namespace EmulatorLauncher
 
                     ini.WriteValue("video", "bezel", "true");
                     ini.WriteValue("paths", "bezel_dir", bezelPath);
+                    _retrobatBezelDir = bezelPath;
                     return;
                 }
                 catch (Exception ex) { SimpleLogger.Instance.Warning("[Keisho] Unable to copy the bezel : " + ex.Message); }
