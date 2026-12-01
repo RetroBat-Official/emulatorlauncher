@@ -45,8 +45,11 @@ namespace EmulatorLauncher
                 ini.Set("pad.p" + player, GetPadDevice(player, pads, xbasedOrder));
             }
 
-            // Stick dead zone and rumble
-            ini.Set("deadzone", SystemConfig.GetValueOrDefault("xbased_deadzone", "10"));
+            // Stick dead zone (one per stick since 1.2.22, the shared key is only a fallback) and rumble
+            string deadzone = SystemConfig.GetValueOrDefault("xbased_deadzone", "10");
+            ini.Remove("deadzone");
+            ini.Set("stick.ldeadzone", deadzone);
+            ini.Set("stick.rdeadzone", deadzone);
             ini.Set("rumble", SystemConfig.isOptSet("xbased_rumble") && !SystemConfig.getOptBoolean("xbased_rumble") ? "0" : "1");
 
             // Inverted stick axes: off, x, y, xy
