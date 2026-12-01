@@ -202,6 +202,47 @@ namespace EmulatorLauncher
             return ret.Count > 0 ? ret : null;
         }
 
+        // libretro Beetle Saturn on ST-V : RetroPad id -> ST-V buttons (Saturn pad A, B, C, X, Y, Z = buttons 1 to 6, mednafen/ss/stvio.c)
+        static readonly Dictionary<string, int[]> lrStvButtons = new Dictionary<string, int[]>()
+        {
+            { "0", new[] { 1 } }, { "8", new[] { 2 } }, { "11", new[] { 3 } }, { "1", new[] { 4 } }, { "9", new[] { 5 } }, { "10", new[] { 6 } }
+        };
+
+        // Radiant Silvergun : Saturn Z, Y, X and R press button combinations
+        static readonly Dictionary<string, int[]> lrStvRsgButtons = new Dictionary<string, int[]>()
+        {
+            { "0", new[] { 1 } }, { "8", new[] { 2 } }, { "11", new[] { 3 } }, { "10", new[] { 1, 2 } }, { "9", new[] { 1, 3 } }, { "1", new[] { 2, 3 } }, { "13", new[] { 1, 2, 3 } }
+        };
+
+        /// <summary>
+        /// Controls of the game for libretro Beetle Saturn on ST-V : libretro_mednafen_saturn_segastv.yml remap, names from the MAME game mapping file.
+        /// Returns null when the game has no entry of its own.
+        /// </summary>
+        private static List<GameControl> GetLrStvGameControls(string romName)
+        {
+            var remap = LibRetroGenerator.GetCoreGameRemap("mednafen_saturn", "segastv", romName);
+            var labels = GetMameButtonLabels(romName);
+            if (remap == null || labels == null)
+                return null;
+
+            var buttons = romName == "rsgun" ? lrStvRsgButtons : lrStvButtons;
+            var ret = new List<GameControl>();
+
+            foreach (var button in retroarchButtons)
+            {
+                if (!remap.TryGetValue(button[0], out string id))
+                    id = button[2];
+
+                if (!buttons.TryGetValue(id, out int[] numbers) || !numbers.All(n => labels.ContainsKey(n)))
+                    continue;
+
+                // Combinations after the single buttons
+                AddControl(ret, button[1], numbers.Sum() + 10 * (numbers.Length - 1), string.Join(" + ", numbers.Select(n => labels[n])));
+            }
+
+            return ret.Count > 0 ? ret.OrderBy(c => c.Number).ToList() : null;
+        }
+
         // fbneo.yml : controller button -> tattoo button
         static readonly Dictionary<string, string> fbneoToPad = new Dictionary<string, string>()
         {
@@ -817,10 +858,12 @@ namespace EmulatorLauncher
             return null;
         }
 
+        static readonly string[] lcdSystems = new string[] { "gw", "gameandwatch", "lcdgames" };
+
         static string _generatedTattoo;
 
         /// <summary>
-        /// Tattoo drawn from the game controls (MAME, lr-mame, mame2003_plus, FBNeo, Flycast, Model 2, Keisho, libretro SM2, Supermodel, their libretro cores and Odin).
+        /// Tattoo drawn from the game controls (MAME, lr-mame, mame2003_plus, FBNeo, libretro Beetle Saturn ST-V, Flycast, Model 2, Keisho, libretro SM2, Supermodel, their libretro cores and Odin).
         /// Generated once per launch in the temp folder.
         /// </summary>
         /// <returns> Path to the generated tattoo, null if the game has no known controls. </returns>
@@ -839,6 +882,7 @@ namespace EmulatorLauncher
                 string rom = Program.SystemConfig["rom"];
                 bool lrMame = emulator == "libretro" && core == "mame";
                 bool lrMame2003Plus = emulator == "libretro" && core == "mame2003_plus";
+                bool lrStv = emulator == "libretro" && core == "mednafen_saturn" && system == "segastv";
                 bool fbneo = emulator == "fbneo" && fbneoArcadeSystems.Contains(system);
                 bool flycast = emulator == "flycast" && flycastArcadeSystems.Contains(system);
                 bool lrFlycast = emulator == "libretro" && core == "flycast" && flycastArcadeSystems.Contains(system);
@@ -849,13 +893,13 @@ namespace EmulatorLauncher
                 bool lrSupermodel = emulator == "libretro" && core == "supermodel";
                 bool odin = emulator == "odin";
                 bool mame = lrMame || mameStandalone.Contains(emulator);
-                bool otherArcade = fbneo || flycast || lrFlycast || model2 || keisho || lrSm2 || supermodel || lrSupermodel || odin || lrMame2003Plus;
+                bool otherArcade = fbneo || flycast || lrFlycast || model2 || keisho || lrSm2 || supermodel || lrSupermodel || odin || lrMame2003Plus || lrStv;
                 if (string.IsNullOrEmpty(rom) || (!mame && !otherArcade))
                     return null;
 
-                // Arcade games only, MESS systems keep their system tattoo
+                // Arcade games only (machine named after the rom, except LCD games) : MESS systems keep their system tattoo
                 var messSystem = otherArcade ? null : MessSystem.GetMessSystem(system, lrMame ? Program.SystemConfig["subcore"] : core);
-                if (messSystem != null && messSystem.Name != "mame")
+                if (messSystem != null && (messSystem.MachineName != "%romname%" || lcdSystems.Contains(messSystem.Name)))
                     return null;
 
                 // Light gun games and wheels use their own mapping
@@ -893,6 +937,8 @@ namespace EmulatorLauncher
                     controls = GetLrMameGameControls(system, romName);
                 else if (lrMame2003Plus)
                     controls = GetMame2003PlusGameControls(system, romName);
+                else if (lrStv)
+                    controls = GetLrStvGameControls(romName);
                 else
                     controls = GetMameGameControls(romName, Mame64Generator.GetControllerLayout());
                 // Arcade stick : the lever is the d-pad, its actions are not drawn
