@@ -50,6 +50,7 @@ namespace EmulatorLauncher
         private const int STATUS_BREAKPOINT = unchecked((int)0x80000003);
         private const int STATUS_ACCESS_VIOLATION = unchecked((int)0xC0000005);
         private const int STATUS_HEAP_CORRUPTION = unchecked((int)0xC0000374);
+        private const int STATUS_FATAL_USER_CALLBACK_EXCEPTION = unchecked((int)0xC000041D);
 
         /// <summary>
         /// Below this run time a crash is reported as a launch failure. Above, it usually happens while quitting
@@ -228,7 +229,8 @@ namespace EmulatorLauncher
 
         public static bool IsCrash(int exitCode)
         {
-            return exitCode == STATUS_BREAKPOINT || exitCode == STATUS_ACCESS_VIOLATION || exitCode == STATUS_HEAP_CORRUPTION;
+            return exitCode == STATUS_BREAKPOINT || exitCode == STATUS_ACCESS_VIOLATION || exitCode == STATUS_HEAP_CORRUPTION ||
+                exitCode == STATUS_FATAL_USER_CALLBACK_EXCEPTION;
         }
 
         /// <summary>

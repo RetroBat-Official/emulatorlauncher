@@ -1,11 +1,13 @@
-﻿using System;
+﻿using EmulatorLauncher.Common;
+using EmulatorLauncher.Common.Compression.Wrappers;
+using EmulatorLauncher.Common.FileFormats;
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using EmulatorLauncher.Common;
-using EmulatorLauncher.Common.Compression.Wrappers;
-using EmulatorLauncher.Common.FileFormats;
+using System.Runtime.InteropServices;
 
 namespace retrobat_support
 {
@@ -15,6 +17,29 @@ namespace retrobat_support
     {
         static int Main(string[] args)
         {
+            // Started by EmulationStation : no console window (CREATE_NO_WINDOW). Double-clicked : a console window exists
+            bool manualLaunch = GetConsoleWindow() != IntPtr.Zero;
+            if (manualLaunch)
+                Console.WriteLine("Creating the RetroBat support file, please wait...");
+
+            string zipFile;
+            int ret = CreateSupportFile(out zipFile);
+
+            // Manual launch : show the result, ES shows its own message
+            if (manualLaunch)
+            {
+                if (ret == 0)
+                    Process.Start("explorer.exe", "/select,\"" + zipFile + "\"");
+                else
+                    MessageBox(IntPtr.Zero, "The support file could not be created.\r\nDetails are in retrobat-support.log, in the emulationstation folder.", "RetroBat support", MB_ICONERROR);
+            }
+
+            return ret;
+        }
+
+        static int CreateSupportFile(out string zipFile)
+        {
+            zipFile = null;
             string workPath = null;
 
             // Zip entries with "/" instead of backslashes (needs .NET 4.6.1+, ignored before)
@@ -91,7 +116,7 @@ namespace retrobat_support
                 zip.AddText("roms.txt", SystemReport.FormatRomFolders(romFolders));
                 zip.AddText("bios.txt", SystemReport.GetMissingBios(Path.Combine(localPath, "batocera-systems.exe"), romFolders.Keys));
 
-                string zipFile = Path.Combine(savesPath, "retrobat-support-" + stamp + ".zip");
+                zipFile = Path.Combine(savesPath, "retrobat-support-" + stamp + ".zip");
                 if (File.Exists(zipFile))
                     File.Delete(zipFile);
 
@@ -117,6 +142,14 @@ namespace retrobat_support
                 }
             }
         }
+
+        [DllImport("kernel32.dll")]
+        static extern IntPtr GetConsoleWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
+
+        const uint MB_ICONERROR = 0x10;
 
         // AppContext does not exist in .NET 4.0 : call it by reflection
         static void SetAppContextSwitch(string name, bool value)

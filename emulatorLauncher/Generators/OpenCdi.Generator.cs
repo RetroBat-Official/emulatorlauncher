@@ -323,6 +323,7 @@ namespace EmulatorLauncher
             if (process == null)
                 return ExitCode == ExitCodes.CustomError ? -1 : 0;
 
+            var runTime = Stopwatch.StartNew();
             Job.Current.AddProcess(process);
 
             bool windowReady = !_placeWindow && !_loadState;
@@ -357,7 +358,7 @@ namespace EmulatorLauncher
 
                 // Exit code 1 : BIOS or disc error, reported by OpenCDi
                 int exitCode = ReportExitCode(process, path);
-                return exitCode == 1 ? 0 : exitCode;
+                return exitCode == 1 ? 0 : HandleExitCode(exitCode, runTime.Elapsed, path);
             }
             catch (Exception ex)
             {
