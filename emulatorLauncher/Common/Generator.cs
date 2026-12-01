@@ -659,6 +659,8 @@ namespace EmulatorLauncher
             if (process == null)
                 return ExitCode == ExitCodes.CustomError ? -1 : 0;
 
+            var runTime = Stopwatch.StartNew();
+
             try
             {
                 bool isBatch = !string.IsNullOrEmpty(path?.FileName) && (path.FileName.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) || path.FileName.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase));
@@ -671,8 +673,17 @@ namespace EmulatorLauncher
                 }
 
                 process.WaitForExit();
+                runTime.Stop();
 
                 int exitCode = ReportExitCode(process, path);
+
+                // A crash right after the start is a launch failure (missing file, bad bios, driver...)
+                if (LaunchDiagnostics.IsCrash(exitCode) && runTime.Elapsed < LaunchDiagnostics.StartupCrashDelay)
+                {
+                    SimpleLogger.Instance.Error("[Generator] Emulator crashed after " + (int)runTime.Elapsed.TotalSeconds + "s.");
+                    SetCustomError(LaunchDiagnostics.FromStartupCrash(exitCode, path));
+                    return exitCode;
+                }
 
                 if (exitCode == unchecked((int)0xc0000005)) // Null pointer - happen sometimes with Yuzu
                 {
@@ -691,6 +702,10 @@ namespace EmulatorLauncher
 
                 if (exitCode == unchecked((int)0xC000013A)) // Console closed by the user
                     return 0;
+
+                // Unknown error : at least give the code to the user
+                if (exitCode != 0 && ExitCode != ExitCodes.CustomError)
+                    SetCustomError(LaunchDiagnostics.FromUnknownExitCode(exitCode, path));
 
                 return exitCode;
             }
