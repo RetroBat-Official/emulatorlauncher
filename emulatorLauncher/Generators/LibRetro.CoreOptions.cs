@@ -5996,21 +5996,21 @@ namespace EmulatorLauncher.Libretro
             // System options
             BindFeature(coreSettings, "puae_model", "model", "auto");
 
-            // "auto" picks the machine by media type (floppy, hard drive, CD) unless the path contains a tag:
-            // force the matching machine for each system (shared core options file, so always written)
+            // "auto" picks the machine by media type (floppy, hard drive, CD) unless the path contains a tag.
+            // Shared core options file: always written, user choice or per-system default
             switch (system)
             {
                 case "amiga1200":
-                    coreSettings["puae_model_fd"] = "A1200OG";
-                    coreSettings["puae_model_hd"] = "A1200";
+                    BindFeature(coreSettings, "puae_model_fd", "puae_model_fd", "A1200OG", true);
+                    BindFeature(coreSettings, "puae_model_hd", "puae_model_hd", "A1200", true);
                     break;
                 case "amiga4000":
-                    coreSettings["puae_model_fd"] = "A4040";
-                    coreSettings["puae_model_hd"] = "A4040";
+                    BindFeature(coreSettings, "puae_model_fd", "puae_model_fd", "A4040", true);
+                    BindFeature(coreSettings, "puae_model_hd", "puae_model_hd", "A4040", true);
                     break;
                 default:
-                    coreSettings["puae_model_fd"] = "A500";
-                    coreSettings["puae_model_hd"] = "A1200";
+                    BindFeature(coreSettings, "puae_model_fd", "puae_model_fd", "A500", true);
+                    BindFeature(coreSettings, "puae_model_hd", "puae_model_hd", "A1200", true);
                     break;
             }
 
