@@ -89,7 +89,7 @@ namespace EmulatorLauncher.Common
             return null;
         }
 
-        #region SDL display name
+        #region Display config (QueryDisplayConfig)
         private const uint QDC_ONLY_ACTIVE_PATHS = 2;
         private const uint DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1;
         private const uint DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2;
@@ -195,10 +195,47 @@ namespace EmulatorLauncher.Common
 
         private static string GetMonitorFriendlyName(string deviceName)
         {
+            DISPLAYCONFIG_PATH_INFO path;
+            if (!TryGetDisplayPath(deviceName, out path))
+                return null;
+
+            try
+            {
+                var target = new DISPLAYCONFIG_TARGET_DEVICE_NAME();
+                target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+                target.header.size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_TARGET_DEVICE_NAME));
+                target.header.adapterId = path.targetInfo.adapterId;
+                target.header.id = path.targetInfo.id;
+
+                return DisplayConfigGetDeviceInfo(ref target) == 0 ? target.monitorFriendlyDeviceName : null;
+            }
+            catch { }
+
+            return null;
+        }
+        /// <summary>
+        /// Exact refresh rate of the current mode (e.g. 59.94 where EnumDisplaySettings returns 59), or 0 if unknown.
+        /// </summary>
+        public static double GetRefreshRate(string deviceName)
+        {
+            DISPLAYCONFIG_PATH_INFO path;
+            if (!TryGetDisplayPath(deviceName, out path) || path.targetInfo.refreshRateDenominator == 0)
+                return 0;
+
+            return (double)path.targetInfo.refreshRateNumerator / path.targetInfo.refreshRateDenominator;
+        }
+
+        // Active display path of a GDI device ("\\.\DISPLAY1"), primary screen when empty
+        private static bool TryGetDisplayPath(string deviceName, out DISPLAYCONFIG_PATH_INFO path)
+        {
+            path = new DISPLAYCONFIG_PATH_INFO();
             IntPtr modes = IntPtr.Zero;
 
             try
             {
+                if (string.IsNullOrEmpty(deviceName))
+                    deviceName = Screen.PrimaryScreen.DeviceName;
+
                 DISPLAYCONFIG_PATH_INFO[] paths;
                 uint pathCount, modeCount;
                 int rc;
@@ -206,7 +243,7 @@ namespace EmulatorLauncher.Common
                 do
                 {
                     if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out pathCount, out modeCount) != 0)
-                        return null;
+                        return false;
 
                     if (modes != IntPtr.Zero)
                         Marshal.FreeHGlobal(modes);
@@ -219,29 +256,22 @@ namespace EmulatorLauncher.Common
                 while (rc == ERROR_INSUFFICIENT_BUFFER);
 
                 if (rc != 0)
-                    return null;
+                    return false;
 
                 for (int i = 0; i < pathCount; i++)
                 {
                     var source = new DISPLAYCONFIG_SOURCE_DEVICE_NAME();
                     source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
                     source.header.size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_SOURCE_DEVICE_NAME));
-                    source.header.adapterId = paths[i].targetInfo.adapterId;
+                    source.header.adapterId = paths[i].sourceInfo.adapterId;
                     source.header.id = paths[i].sourceInfo.id;
 
-                    if (DisplayConfigGetDeviceInfo(ref source) != 0)
-                        return null;
-
-                    if (source.viewGdiDeviceName != deviceName)
+                    if (DisplayConfigGetDeviceInfo(ref source) != 0 ||
+                        !string.Equals(source.viewGdiDeviceName, deviceName, StringComparison.InvariantCultureIgnoreCase))
                         continue;
 
-                    var target = new DISPLAYCONFIG_TARGET_DEVICE_NAME();
-                    target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
-                    target.header.size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_TARGET_DEVICE_NAME));
-                    target.header.adapterId = paths[i].targetInfo.adapterId;
-                    target.header.id = paths[i].targetInfo.id;
-
-                    return DisplayConfigGetDeviceInfo(ref target) == 0 ? target.monitorFriendlyDeviceName : null;
+                    path = paths[i];
+                    return true;
                 }
             }
             catch { }
@@ -251,7 +281,7 @@ namespace EmulatorLauncher.Common
                     Marshal.FreeHGlobal(modes);
             }
 
-            return null;
+            return false;
         }
         #endregion
 
