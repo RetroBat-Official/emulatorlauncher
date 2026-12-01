@@ -1057,6 +1057,38 @@ namespace EmulatorLauncher
             { "leftanalogdown", InputKey.down },
         };
 
+        /// <summary>
+        /// flycast_Arcade.yml entry of an arcade game, same search as the controller configuration :
+        /// game, then longest rom name prefix (with the controller layout), then system defaults. Null if none.
+        /// </summary>
+        public static YmlContainer FindArcadeMapping(string system, string romName)
+        {
+            string flycastMapping = mappingPaths
+                .Select(p => Path.Combine(Program.AppConfig.GetFullPath("retrobat"), p.Replace("{systempath}", "system").Replace("{userpath}", "user")))
+                .FirstOrDefault(File.Exists);
+
+            if (flycastMapping == null)
+                return null;
+
+            string controLayout = Program.SystemConfig["controller_layout"] ?? "";
+            if (controLayout == "classic8")
+                controLayout = "6alternative";
+
+            YmlFile ymlFile = YmlFile.Load(flycastMapping);
+
+            var game = ymlFile.Elements.FirstOrDefault(c => c.Name == romName) as YmlContainer ??
+                ymlFile.Elements.Where(g => romName.StartsWith(g.Name)).OrderByDescending(g => g.Name.Length).FirstOrDefault() as YmlContainer;
+
+            if (game != null)
+                return ymlFile.Elements.FirstOrDefault(c => c.Name == game.Name + "_" + controLayout) as YmlContainer ?? game;
+
+            string defsearch = "default_" + system + (string.IsNullOrEmpty(controLayout) ? "" : "_" + controLayout);
+
+            return ymlFile.Elements.FirstOrDefault(g => g.Name == defsearch) as YmlContainer ??
+                ymlFile.Elements.FirstOrDefault(g => g.Name == "default_" + system) as YmlContainer ??
+                ymlFile.Elements.FirstOrDefault(g => g.Name == "default") as YmlContainer;
+        }
+
         static readonly string[] mappingPaths =
         {            
             // User specific

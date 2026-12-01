@@ -109,7 +109,7 @@ namespace EmulatorLauncher
         ///   then : <set>, <family>, default
         /// Without yml file, the RetroBat default (same as the m2emulator fighting games) is used.
         /// </summary>
-        private Dictionary<string, int> GetButtonMapping()
+        private static Dictionary<string, int> GetButtonMapping()
         {
             var roles = new Dictionary<string, int>()
             {
@@ -161,7 +161,7 @@ namespace EmulatorLauncher
             return roles;
         }
 
-        private Dictionary<string, List<string>> LoadYmlButtonMapping()
+        private static Dictionary<string, List<string>> LoadYmlButtonMapping()
         {
             string ymlFile = Controller.GetSystemYmlMappingFile("keisho", "", "model2", mappingPaths);
             if (string.IsNullOrEmpty(ymlFile))
@@ -178,7 +178,7 @@ namespace EmulatorLauncher
             if (yml == null)
                 return null;
 
-            string controllerLayout = SystemConfig["controller_layout"];
+            string controllerLayout = Program.SystemConfig["controller_layout"];
             if (controllerLayout == "classic8")
                 controllerLayout = "6alternative";
 
@@ -217,6 +217,16 @@ namespace EmulatorLauncher
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Game family and controller button (SDL) of each Keisho pad role for the running game, used by the generated tattoo.
+        /// Null if the game is not launched with Keisho.
+        /// </summary>
+        public static Dictionary<string, int> GetGameButtons(out string family)
+        {
+            family = _family;
+            return string.IsNullOrEmpty(_family) ? null : GetButtonMapping();
         }
 
         void UpdatePadIni(Controller pad, string iniKey, IniFile ini)

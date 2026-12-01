@@ -102,13 +102,9 @@ namespace EmulatorLauncher
             else
                 MappingFileName = Path.GetFileNameWithoutExtension(rom) + ".xml";
 
-            string layout = SystemConfig["controller_layout"] ?? "default";
-            if (layout == "classic8")
-                layout = "6alternative";
+            string layout = GetControllerLayout();
 
-            string specificMappingPath = Path.Combine(AppConfig.GetFullPath("retrobat"), "user", "inputmapping", "mame", MappingFileName);
-            if (!File.Exists(specificMappingPath))
-                specificMappingPath = Path.Combine(AppConfig.GetFullPath("retrobat"), "system", "resources", "inputmapping", "mame", MappingFileName);
+            string specificMappingPath = messFiles.ContainsKey(messSystem) ? FindMappingFile(MappingFileName) : GetGameMappingFile(Path.GetFileNameWithoutExtension(rom));
 
             // Clone without its own mapping: use the parent set mapping
             if (!File.Exists(specificMappingPath) && !messFiles.ContainsKey(messSystem))
@@ -1797,6 +1793,47 @@ namespace EmulatorLauncher
             { "rs_y",           "RZAXIS"}
         };
         #endregion
+
+        /// <summary>
+        /// Layout read in the game mapping files (classic8 uses the 6alternative layout).
+        /// </summary>
+        public static string GetControllerLayout()
+        {
+            string layout = Program.SystemConfig["controller_layout"] ?? "default";
+            return layout == "classic8" ? "6alternative" : layout;
+        }
+
+        /// <summary>
+        /// Game mapping file (inputmapping\mame, user folder first), or the parent set file when a clone has none.
+        /// </summary>
+        public static string GetGameMappingFile(string romName)
+        {
+            string file = FindMappingFile(romName + ".xml");
+            if (file != null)
+                return file;
+
+            string parent = MameGameInfo.GetGameInfo(romName)?.CloneOf;
+            if (string.IsNullOrEmpty(parent))
+                return null;
+
+            file = FindMappingFile(parent + ".xml");
+            if (file != null)
+                SimpleLogger.Instance.Info("[INFO] MAME: using parent mapping " + parent + ".xml");
+
+            return file;
+        }
+
+        private static string FindMappingFile(string fileName)
+        {
+            foreach (string folder in new string[] { "user", Path.Combine("system", "resources") })
+            {
+                string file = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), folder, "inputmapping", "mame", fileName);
+                if (File.Exists(file))
+                    return file;
+            }
+
+            return null;
+        }
 
         private class ButtonLayoutMapping
         {

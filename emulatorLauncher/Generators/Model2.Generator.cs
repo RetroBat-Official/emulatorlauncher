@@ -407,6 +407,7 @@ namespace EmulatorLauncher
         {
             FakeBezelFrm bezel = null;
             FullScreenHostFrm fullScreenHost = null;
+            IntPtr messageHwnd = IntPtr.Zero;
 
             if (_bezelFileInfo == null && ShouldRunFullscreen())
             {
@@ -449,15 +450,27 @@ namespace EmulatorLauncher
                                 }
                             }
                         }
-                        else if (fullScreenHost != null && !fullScreenHost.IsAttached)
+                        else if (fullScreenHost != null)
                         {
-                            IntPtr hWnd = User32.FindHwnds(px.Id).FirstOrDefault(h => User32.GetClassName(h) == "MYWIN");
-                            if (hWnd != IntPtr.Zero)
+                            var hWnds = User32.FindHwnds(px.Id).ToList();
+
+                            if (!fullScreenHost.IsAttached)
                             {
-                                fullScreenHost.AttachHandle(hWnd);
-                                escHook.TargetHwnd = hWnd;
-                                px.WaitForExit();
-                                return px.ExitCode;
+                                IntPtr hWnd = hWnds.FirstOrDefault(h => User32.GetClassName(h) == "MYWIN");
+                                if (hWnd != IntPtr.Zero)
+                                {
+                                    fullScreenHost.AttachHandle(hWnd);
+                                    escHook.TargetHwnd = hWnd;
+                                }
+                            }
+
+                            // Any other emulator window is a message (e.g. missing rom files): show it above the host
+                            IntPtr hMsg = hWnds.FirstOrDefault(h => User32.GetClassName(h) != "MYWIN");
+                            if (hMsg != IntPtr.Zero && hMsg != messageHwnd)
+                            {
+                                messageHwnd = hMsg;
+                                User32.SetWindowPos(hMsg, new IntPtr(-1), 0, 0, 0, 0, SWP.NOMOVE | SWP.NOSIZE | SWP.SHOWWINDOW);
+                                User32.SetForegroundWindow(hMsg);
                             }
                         }
 

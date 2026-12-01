@@ -388,6 +388,42 @@ namespace EmulatorLauncher
             }
         }
 
+        /// <summary>
+        /// fbneo.yml entry of the game or of its parent set (controller layout), in file order : FBNeo input -> controller button.
+        /// Null if the game has no entry of its own (prefix or default mapping).
+        /// </summary>
+        public static List<KeyValuePair<string, string>> GetGameMapping(string romName)
+        {
+            string fbneoMapping = mappingPaths
+                .Select(p => Path.Combine(Program.AppConfig.GetFullPath("retrobat"), p.Replace("{systempath}", "system").Replace("{userpath}", "user")))
+                .FirstOrDefault(File.Exists);
+
+            if (fbneoMapping == null)
+                return null;
+
+            string layout = Program.SystemConfig["controller_layout"] ?? "";
+            if (layout == "classic8")
+                layout = "6alternative";
+
+            string searchName = romName;
+            if (decocassGames.Contains(romName))
+                searchName = "decocass";
+            else if (decomlcGames.Contains(romName))
+                searchName = "decomlc";
+
+            YmlFile ymlFile = YmlFile.Load(fbneoMapping);
+            YmlContainer game = FindGameMapping(ymlFile, searchName, layout);
+
+            if (game == null)
+            {
+                string parent = GetFbneoParent(searchName);
+                if (!string.IsNullOrEmpty(parent))
+                    game = FindGameMapping(ymlFile, parent, layout);
+            }
+
+            return game?.Elements.OfType<YmlElement>().Select(e => new KeyValuePair<string, string>(e.Name, e.Value)).ToList();
+        }
+
         // Returns "<name>_<layout>" if it exists, otherwise "<name>"
         private static YmlContainer FindGameMapping(YmlFile ymlFile, string name, string layout)
         {

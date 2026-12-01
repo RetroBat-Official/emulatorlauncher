@@ -18,8 +18,8 @@ namespace EmulatorLauncher
         private BezelFiles _bezelFileInfo;
         private string _retrobatBezelDir;
         private string _path;
-        private string _romSet;     // Set selected with --game, null when the archive name is not a set of games.xml
-        private string _family;     // Parent set (or the set itself), used to search the controller mappings
+        private static string _romSet;     // Set selected with --game, null when the archive name is not a set of games.xml
+        private static string _family;     // Parent set (or the set itself), used to search the controller mappings and the tattoo names
         private SaveStatesWatcher _saveStatesWatcher;
         private bool _pad2Keyoverride = false;
         private bool _keyboardGears;  // The game shifts gears with F1..F5 on the keyboard (games.xml gearbox / shift_buttons)

@@ -1667,7 +1667,7 @@ namespace EmulatorLauncher
         };
 
         // Returns game actions => button names from model2.yml (layout container first), null if not found
-        private Dictionary<string, string> GetModel2YmlMapping(string parentRom)
+        private static Dictionary<string, string> GetModel2YmlMapping(string parentRom)
         {
             string ymlPath = Controller.GetSystemYmlMappingFile("m2emulator", "", "model2", model2MappingPaths);
             if (ymlPath == null)
@@ -1681,7 +1681,7 @@ namespace EmulatorLauncher
                 return null;
             }
 
-            string layout = SystemConfig["controller_layout"];
+            string layout = Program.SystemConfig["controller_layout"];
             if (layout == "classic8")
                 layout = "6alternative";
 
@@ -1699,6 +1699,27 @@ namespace EmulatorLauncher
 
             SimpleLogger.Instance.Info("[INFO] Model2 mapping found in yml file: " + game.Name);
             return mapping;
+        }
+
+        /// <summary>
+        /// Game actions of model2.yml (game or parent set, controller layout) in button order : action -> button name.
+        /// Used by the generated tattoo, null if the game has no yml mapping.
+        /// </summary>
+        public static List<KeyValuePair<string, string>> GetGameMapping(string romName)
+        {
+            string rom = romName.ToLowerInvariant();
+            string parentRom = parentRoms.ContainsKey(rom) ? parentRoms[rom] : rom;
+            if (!model2Buttons.ContainsKey(parentRom))
+                return null;
+
+            var mapping = GetModel2YmlMapping(parentRom);
+            if (mapping == null)
+                return null;
+
+            return model2Buttons[parentRom]
+                .Where(a => mapping.ContainsKey(a))
+                .Select(a => new KeyValuePair<string, string>(a, mapping[a]))
+                .ToList();
         }
 
         // Writes yml mapping into the 4 button slots starting at offset, unmapped slots are cleared
