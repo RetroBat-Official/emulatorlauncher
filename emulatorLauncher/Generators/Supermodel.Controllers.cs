@@ -2488,6 +2488,51 @@ namespace EmulatorLauncher
                 return "";
         }
 
+        /// <summary>
+        /// Player 1 elements of the supermodel.yml entry of a game, same search as WriteJoystickMapping :
+        /// game (with the controller layout), longest rom name prefix, then default. Used by the generated tattoo.
+        /// </summary>
+        /// <param name="entry"> Name of the entry without the layout suffix. </param>
+        public static List<KeyValuePair<string, string>> GetGameMapping(string romName, out string entry)
+        {
+            entry = null;
+
+            string ymlPath = mappingPaths
+                .Select(p => Path.Combine(Program.AppConfig.GetFullPath("retrobat"), p.Replace("{systempath}", "system").Replace("{userpath}", "user")))
+                .FirstOrDefault(File.Exists);
+
+            if (ymlPath == null)
+                return null;
+
+            string layout = Program.SystemConfig["controller_layout"] ?? "";
+            if (layout == "classic8")
+                layout = "6alternative";
+
+            YmlFile yml = YmlFile.Load(ymlPath);
+
+            var baseEntry = yml.Elements.FirstOrDefault(c => c.Name == romName) as YmlContainer ??
+                yml.Elements.Where(g => romName.StartsWith(g.Name)).OrderByDescending(g => g.Name.Length).FirstOrDefault() as YmlContainer;
+
+            YmlContainer game = yml.Elements.FirstOrDefault(c => c.Name == romName + "_" + layout) as YmlContainer;
+            if (game == null && baseEntry != null)
+                game = yml.Elements.FirstOrDefault(c => c.Name == baseEntry.Name + "_" + layout) as YmlContainer ?? baseEntry;
+
+            if (game != null)
+                entry = baseEntry?.Name ?? romName;
+            else
+            {
+                if (!string.IsNullOrEmpty(layout))
+                    game = yml.Elements.FirstOrDefault(g => g.Name == "default_" + layout) as YmlContainer;
+                if (game == null)
+                    game = yml.Elements.FirstOrDefault(g => g.Name == "default") as YmlContainer;
+            }
+
+            return game?.Elements.OfType<YmlElement>()
+                .Where(e => !p2values.Contains(e.Name))
+                .Select(e => new KeyValuePair<string, string>(e.Name, e.Value))
+                .ToList();
+        }
+
         static readonly string[] mappingPaths =
         {            
             // User specific

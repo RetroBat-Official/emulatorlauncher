@@ -2766,7 +2766,7 @@ namespace EmulatorLauncher.Libretro
         static readonly List<string> capsimgCore = new List<string>() { "amiberry", "hatari", "hatari2014", "hatarib", "puae" };
         static readonly List<string> hdrCompatibleVideoDrivers = new List<string>() { "d3d12", "d3d11", "vulkan" };
         static List<string> coreNoGL = new List<string>() { "azahar", "citra", "dolphin", "kronos", "melonds", "melondsds", "mupen64plus_next",
-            "pcsx2", "play", "supermodel", "swanstation", "vecx", "vircon32" };
+            "pcsx2", "play", "swanstation", "vecx", "vircon32" };
 
         // Level DISABLED - no savestate support at all
         static List<string> coreNoSavestate = new List<string>() { "arduous", "b2", "bennugd", "boom3", "cannonball", "cemu", "dice", "dinothawr", "doukutsu_rs", "easyrpg", "emux_gb", 
@@ -2781,10 +2781,10 @@ namespace EmulatorLauncher.Libretro
         
         // Rewind is supported but too costly for AUTO mode (large state serialized every frame, rewind_granularity = 1)
         static readonly List<string> systemNoAutoRewind = new List<string>() { "doom3", "dice", "nds", "3ds", "sega32x", "wii", "gamecube", "triforce", "gc", "psx", "zxspectrum", "odyssey2", 
-            "n64", "dreamcast", "atomiswave", "naomi", "naomi2", "neogeocd", "saturn", "supermodel", "mame", "hbmame", "fbneo", "dos", "scummvm", "psp" };
+            "n64", "dreamcast", "atomiswave", "naomi", "naomi2", "neogeocd", "saturn", "mame", "hbmame", "fbneo", "dos", "scummvm", "psp" };
 
         // Same as above, core-based: flycast stops/restarts its emulation thread on each retro_serialize() call
-        static readonly List<string> coreNoAutoRewind = new List<string>() { "anybor", "flycast", "geartowns", "sm2", "zc255" };
+        static readonly List<string> coreNoAutoRewind = new List<string>() { "anybor", "flycast", "geartowns", "sm2", "supermodel", "zc255" };
 
         // Cores whose state leaves little or no room in RetroArch's default 20 MB rewind buffer
         // Value: minimum rewind_granularity forced when rewind is on (1 = keep the user's value)
@@ -2834,7 +2834,7 @@ namespace EmulatorLauncher.Libretro
             { "pcsx2", "glcore" },
             { "scummvm", "glcore" },
             { "sm2", "glcore" },
-            { "supermodel", "vulkan" }
+            { "supermodel", "glcore" }
         };
         private readonly Dictionary<string, string> coreConfigRemap = new Dictionary<string, string>()
         {

@@ -84,7 +84,8 @@ namespace EmulatorLauncher.PadToKeyboard
 
     class JoystickListener : IDisposable
     {
-        public bool ProcessKilled { get; private set; }
+        private volatile bool _processKilled;
+        public bool ProcessKilled { get { return _processKilled; } private set { _processKilled = value; } }
 
         private PadToKey _mapping;
         private Controller[] _inputList;
@@ -552,13 +553,16 @@ namespace EmulatorLauncher.PadToKeyboard
                     {
                         SimpleLogger.Instance.Info("[SendKey] Send WM_CLOSE to " + process);
 
+                        // Set before sending : the emulator may exit while SendMessage is still blocking
+                        ProcessKilled = true;
+
                         const int WM_CLOSE = 0x0010;
                         User32.SendMessage(hWndProcess.Value, WM_CLOSE, 0, 0);
-                        ProcessKilled = true;
                     }
                     else if (input.Key == "(%{KILL})" && hWndProcess.Value != IntPtr.Zero)
                     {
                         SimpleLogger.Instance.Info("[SendKey] Kill " + process);
+                        ProcessKilled = true;
                         KillProcess(hWndProcess.Value);
                     }
                     else if (input.Key == "(%{PRTSC})" && hWndProcess.Value != IntPtr.Zero)
@@ -816,6 +820,9 @@ namespace EmulatorLauncher.PadToKeyboard
 
                 SimpleLogger.Instance.Info("[PadToKey] Safety exit : focus on '" + from + "', applying '" + (input.Action != null ? "action" : input.Key) + "' to " + targetProcess.ProcessName);
 
+                // Set before acting : the emulator may exit before the action returns
+                ProcessKilled = true;
+
                 if (input.Action != null)
                     input.Action();
                 else if (input.Key == "(%{KILL})")
@@ -831,8 +838,6 @@ namespace EmulatorLauncher.PadToKeyboard
                     if (!closed)
                         KillProcessTree(targetProcess.Id);
                 }
-
-                ProcessKilled = true;
             }
             finally
             {

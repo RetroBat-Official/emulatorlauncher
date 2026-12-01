@@ -6357,7 +6357,40 @@ namespace EmulatorLauncher.Libretro
             BindFeature(coreSettings, "sm2_crosshair_timeout", "sm2_crosshair_timeout", "disabled");
             BindBoolFeature(coreSettings, "sm2_hide_shot_flash", "sm2_hide_shot_flash", "enabled", "disabled");
 
+            // Wheel, handlebar, board... on the left stick: the stick must not also press the D-pad (views, selections)
+            if (!SystemConfig.isOptSet("analogToDpad") && Sm2UsesLeftStick(biosDb, Path.GetFileNameWithoutExtension(SystemConfig["rom"])))
+            {
+                retroarchConfig["input_player1_analog_dpad_mode"] = "0";
+                retroarchConfig["input_player2_analog_dpad_mode"] = "0";
+            }
+
             SetupLightGuns(retroarchConfig, "1", core);
+        }
+
+        // True if the game (or its parent) has an analog control in the SM2 database, except the baseball bat (right stick)
+        private static bool Sm2UsesLeftStick(string gamesXml, string romName)
+        {
+            if (!File.Exists(gamesXml) || string.IsNullOrEmpty(romName))
+                return false;
+
+            string xml = Regex.Replace(File.ReadAllText(gamesXml), "<!--.*?-->", "", RegexOptions.Singleline);
+
+            for (string name = romName; !string.IsNullOrEmpty(name);)
+            {
+                var game = Regex.Match(xml, "<game\\s+name=\"" + Regex.Escape(name) + "\"(?<attrs>[^>]*)>(?<body>.*?)</game>", RegexOptions.Singleline);
+                if (!game.Success)
+                    return false;
+
+                // A clone without analog channels uses the controls of its parent
+                var controls = Regex.Matches(game.Groups["body"].Value, "control=\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value).Where(c => c != "none").ToList();
+                if (controls.Count > 0)
+                    return controls.Any(c => c != "bat1" && c != "bat2");
+
+                var parent = Regex.Match(game.Groups["attrs"].Value, "parent=\"([^\"]+)\"");
+                name = parent.Success ? parent.Groups[1].Value : null;
+            }
+
+            return false;
         }
 
         private void ConfigureSNes9x(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
@@ -6524,17 +6557,101 @@ namespace EmulatorLauncher.Libretro
             if (core != "supermodel")
                 return;
 
-            BindFeature(coreSettings, "supermodel_ppc_frequency", "supermodel_ppc_frequency", "auto");
+            // Game database read by the core: bios\supermodel\Games.xml (Config\Games.xml still read)
+            if (GetSupermodelGamesXml() == null)
+                SimpleLogger.Instance.Error("[LibretroGenerator] supermodel: missing " + Path.Combine(AppConfig.GetFullPath("bios"), "supermodel", "Games.xml"));
+
+            // Video
             BindFeature(coreSettings, "supermodel_resolution", "supermodel_resolution", "native");
-            BindBoolFeatureOn(coreSettings, "supermodel_vsync", "supermodel_vsync", "enabled", "disabled");
-            BindBoolFeature(coreSettings, "supermodel_wide_screen", "supermodel_wide_screen", "enabled", "disabled");
+            BindBoolFeatureOn(coreSettings, "supermodel_renderer_3d", "supermodel_new3d", "new3d", "legacy3d");
+            BindBoolFeature(coreSettings, "supermodel_quad_rendering", "supermodel_quad_rendering", "enabled", "disabled");
+            BindBoolFeature(coreSettings, "supermodel_av_timing", "supermodel_av_timing", "native", "60hz");
+            BindFeatureSlider(coreSettings, "supermodel_supersampling", "supermodel_supersampling", "1");
+            BindFeature(coreSettings, "supermodel_upscale_mode", "supermodel_upscale_mode", "2");
+            BindFeature(coreSettings, "supermodel_crt_colors", "supermodel_crt_colors", "0");
+            BindBoolFeature(coreSettings, "supermodel_no_white_flash", "supermodel_no_white_flash", "enabled", "disabled");
 
-            BindFeature(coreSettings, "supermodel_service_buttons", "supermodel_service_buttons", "sticks");
-            BindFeatureSlider(coreSettings, "supermodel_analog_sensitivity", "supermodel_analog_sensitivity", "100");
-            BindBoolFeature(coreSettings, "supermodel_crosshairs", "supermodel_crosshairs", "enabled", "disabled");
-            BindBoolFeature(coreSettings, "supermodel_force_feedback", "supermodel_force_feedback", "enabled", "disabled");
+            // Widescreen: 1 = 3D only, 2 = 3D + wide 2D background
+            if (SystemConfig["supermodel_wide_screen"] == "2")
+                coreSettings["supermodel_wide_screen"] = "wide_background";
+            else if (SystemConfig["supermodel_wide_screen"] == "1")
+                coreSettings["supermodel_wide_screen"] = "enabled";
+            else
+                coreSettings["supermodel_wide_screen"] = "disabled";
 
-            SetupLightGuns(retroarchConfig, "1", core);
+            // Legacy3D needs an OpenGL compatibility context (New3D runs on glcore, see defaultVideoDriver)
+            if (coreSettings["supermodel_renderer_3d"] == "legacy3d")
+            {
+                retroarchConfig["video_driver"] = "gl";
+                _coreVideoDriverForce = true;
+            }
+
+            // Emulation
+            BindFeature(coreSettings, "supermodel_ppc_frequency", "supermodel_ppc_frequency", "auto");
+            BindBoolFeature(coreSettings, "supermodel_emulation_threading", "supermodel_disable_multithreading", "single", "multi_gpu");
+            BindBoolFeature(coreSettings, "supermodel_scsp_dsp", "supermodel_legacy_dsp", "legacy", "new");
+
+            // Native 57.524 Hz timing needs a multi-threaded mode for continuous audio
+            if (coreSettings["supermodel_av_timing"] == "native" && coreSettings["supermodel_emulation_threading"] == "single")
+                coreSettings["supermodel_emulation_threading"] = "multi";
+
+            // Controls: Test / Service on L3 / R3 with the base RetroPad, without them with the RetroPad subclass (257)
+            string device = SystemConfig.isOptSet("supermodel_test_service") && !SystemConfig.getOptBoolean("supermodel_test_service") ? "257" : "1";
+            retroarchConfig["input_libretro_device_p1"] = device;
+            retroarchConfig["input_libretro_device_p2"] = device;
+
+            BindBoolFeatureOn(coreSettings, "supermodel_force_feedback", "supermodel_force_feedback", "enabled", "disabled");
+            BindFeature(coreSettings, "supermodel_four_speed_shifter", "supermodel_four_speed_shifter", "h_gate");
+
+            // Driving games: the steering stick must not press the D-pad (VR / view buttons)
+            var inputs = GetSupermodelGameInputs(Path.GetFileNameWithoutExtension(SystemConfig["rom"]));
+            if (inputs != null && inputs.Contains("vehicle") && !SystemConfig.isOptSet("analogToDpad"))
+            {
+                retroarchConfig["input_player1_analog_dpad_mode"] = "0";
+                retroarchConfig["input_player2_analog_dpad_mode"] = "0";
+            }
+
+            // Guns: with real lightguns, only read the lightgun so a gamepad stick or the mouse cannot move the aim
+            coreSettings["supermodel_gun_input"] = SystemConfig.getOptBoolean("use_guns") ? "lightgun" : "hybrid";
+            BindFeature(coreSettings, "supermodel_crosshairs", "supermodel_crosshairs", "0");
+
+            SetupLightGuns(retroarchConfig, device, core);
+        }
+
+        // Games.xml of the Supermodel core, null if missing
+        private static string GetSupermodelGamesXml()
+        {
+            string folder = Path.Combine(Program.AppConfig.GetFullPath("bios"), "supermodel");
+            return new[] { Path.Combine(folder, "Games.xml"), Path.Combine(folder, "Config", "Games.xml") }.FirstOrDefault(File.Exists);
+        }
+
+        /// <summary>
+        /// Input types of a game in the Games.xml of the Supermodel core (parent inputs for a clone without its own).
+        /// Null if the file or the game is not found. Also used by the generated tattoo.
+        /// </summary>
+        public static HashSet<string> GetSupermodelGameInputs(string romName)
+        {
+            string file = GetSupermodelGamesXml();
+            if (file == null || string.IsNullOrEmpty(romName))
+                return null;
+
+            string xml = File.ReadAllText(file);
+
+            for (string name = romName; !string.IsNullOrEmpty(name);)
+            {
+                var game = Regex.Match(xml, "<game\\s+name=\"" + Regex.Escape(name) + "\"(?<attrs>[^>]*)>(?<body>.*?)</game>", RegexOptions.Singleline);
+                if (!game.Success)
+                    return null;
+
+                var inputs = Regex.Matches(game.Groups["body"].Value, "<input\\s+type=\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value).ToList();
+                if (inputs.Count > 0)
+                    return new HashSet<string>(inputs);
+
+                var parent = Regex.Match(game.Groups["attrs"].Value, "parent=\"([^\"]+)\"");
+                name = parent.Success ? parent.Groups[1].Value : null;
+            }
+
+            return null;
         }
 
         private void ConfigureSwanStation(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
