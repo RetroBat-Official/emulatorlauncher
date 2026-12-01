@@ -46,6 +46,19 @@ namespace EmulatorLauncher
         private const int STATUS_STACK_BUFFER_OVERRUN = unchecked((int)0xC0000409);
         #endregion
 
+        #region Crash status codes - a launch failure only when they happen right after the start
+        private const int STATUS_BREAKPOINT = unchecked((int)0x80000003);
+        private const int STATUS_ACCESS_VIOLATION = unchecked((int)0xC0000005);
+        private const int STATUS_HEAP_CORRUPTION = unchecked((int)0xC0000374);
+        private const int STATUS_FATAL_USER_CALLBACK_EXCEPTION = unchecked((int)0xC000041D);
+
+        /// <summary>
+        /// Below this run time a crash is reported as a launch failure. Above, it usually happens while quitting
+        /// (several emulators crash on exit) and is ignored by Generator.RunAndWait.
+        /// </summary>
+        public static readonly TimeSpan StartupCrashDelay = TimeSpan.FromSeconds(15);
+        #endregion
+
         #region MAME exit codes - src/emu/main.h, set in clifront.cpp
         private const int EMU_ERR_FAILED_VALIDITY = 1;
         private const int EMU_ERR_MISSING_FILES = 2;
@@ -212,6 +225,80 @@ namespace EmulatorLauncher
             }
 
             return null;
+        }
+
+        public static bool IsCrash(int exitCode)
+        {
+            return exitCode == STATUS_BREAKPOINT || exitCode == STATUS_ACCESS_VIOLATION || exitCode == STATUS_HEAP_CORRUPTION ||
+                exitCode == STATUS_FATAL_USER_CALLBACK_EXCEPTION;
+        }
+
+        /// <summary>
+        /// Builds a message for a crash that happened right after the start (see StartupCrashDelay).
+        /// </summary>
+        public static string FromStartupCrash(int exitCode, ProcessStartInfo path)
+        {
+            return Format(GetExeName(path) + " crashed while starting the game.",
+                "the emulator stopped with error " + ToHex(exitCode) + ". This is often a missing or damaged BIOS or game file, or a graphics driver problem.",
+                "Check the game and BIOS files, update your graphics driver, or try another emulator for this system. " + SupportFileHint);
+        }
+
+        /// <summary>
+        /// Builds a message for an exit code no other diagnostic knows : at least the user gets the code to report.
+        /// </summary>
+        public static string FromUnknownExitCode(int exitCode, ProcessStartInfo path)
+        {
+            return Format(GetExeName(path) + " stopped unexpectedly.",
+                "the emulator returned error " + ToHex(exitCode) + ".",
+                "Try again, or try another emulator for this system. " + SupportFileHint);
+        }
+
+        private const string SupportFileHowTo = "create a support file (Main menu > System settings > Frontend developer options) and share it on the RetroBat Discord.";
+        private const string SupportFileHint = "If the problem remains, " + SupportFileHowTo;
+
+        private static string ToHex(int exitCode)
+        {
+            return "0x" + exitCode.ToString("X8") + " (" + exitCode + ")";
+        }
+
+        /// <summary>
+        /// Builds a message for an exception thrown while preparing the emulator (Generator.Generate).
+        /// Generators throw Exception / ApplicationException with a message written for the user :
+        /// any other exception type is a RetroBat bug.
+        /// </summary>
+        public static string FromGeneratorException(Exception ex, string emulator, string core)
+        {
+            string message = (ex.Message ?? "").Replace("[ERROR]", "").Replace("[Error]", "").Trim();
+
+            // Already built with Format()
+            if (message.Contains("\nCause: "))
+                return message;
+
+            string name = GetEmulatorName(emulator, core);
+
+            if (ex.GetType() == typeof(Exception) || ex is ApplicationException)
+                return Format(name + " could not start this game.",
+                    message,
+                    "Fix the cause above, then try again. " + SupportFileHint);
+
+            if (ex is IOException || ex is UnauthorizedAccessException)
+                return Format(name + " could not be prepared.",
+                    "a file could not be read or written : " + message,
+                    "Close the emulator if it is still running, check your antivirus exclusions and the free disk space, then try again.");
+
+            return Format(name + " could not be prepared.",
+                "RetroBat hit an internal error (" + ex.GetType().Name + " : " + message + ").",
+                "This is a RetroBat issue, not a problem with your files : " + SupportFileHowTo);
+        }
+
+        // libretro : the core is what the user chose
+        private static string GetEmulatorName(string emulator, string core)
+        {
+            string name = emulator == "libretro" && !string.IsNullOrEmpty(core) ? core : emulator;
+            if (string.IsNullOrEmpty(name))
+                return "The emulator";
+
+            return char.ToUpperInvariant(name[0]) + name.Substring(1);
         }
 
         /// <summary>

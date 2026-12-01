@@ -659,6 +659,8 @@ namespace EmulatorLauncher
             if (process == null)
                 return ExitCode == ExitCodes.CustomError ? -1 : 0;
 
+            var runTime = Stopwatch.StartNew();
+
             try
             {
                 bool isBatch = !string.IsNullOrEmpty(path?.FileName) && (path.FileName.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) || path.FileName.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase));
@@ -671,28 +673,9 @@ namespace EmulatorLauncher
                 }
 
                 process.WaitForExit();
+                runTime.Stop();
 
-                int exitCode = ReportExitCode(process, path);
-
-                if (exitCode == unchecked((int)0xc0000005)) // Null pointer - happen sometimes with Yuzu
-                {
-                    SimpleLogger.Instance.Warning("[Generator] Emulator crashed on exit (access violation) - ignored.");
-                    return 0;
-                }
-
-                if (exitCode == unchecked((int)0xc0000374)) // Heap corruption - happen sometimes with scummvm
-                {
-                    SimpleLogger.Instance.Warning("[Generator] Emulator crashed on exit (heap corruption) - ignored.");
-                    return 0;
-                }
-
-                if (exitCode == -1 || exitCode == 1) // Happens with some emulators (WinUAE)
-                    return 0;
-
-                if (exitCode == unchecked((int)0xC000013A)) // Console closed by the user
-                    return 0;
-
-                return exitCode;
+                return HandleExitCode(ReportExitCode(process, path), runTime.Elapsed, path);
             }
             catch (Exception ex)
             {
@@ -700,6 +683,53 @@ namespace EmulatorLauncher
             }
 
             return -1;
+        }
+
+        /// <summary>
+        /// Shared end of RunAndWait, also used by generators with their own process loop :
+        /// reports a crash right after the start, ignores the usual crashes on exit, and gives the code of any other error.
+        /// Returns the code to return from RunAndWait (0 when the exit is not an error).
+        /// </summary>
+        protected int HandleExitCode(int exitCode, TimeSpan runTime, ProcessStartInfo path)
+        {
+            // A crash right after the start is a launch failure (missing file, bad bios, driver...)
+            if (LaunchDiagnostics.IsCrash(exitCode) && runTime < LaunchDiagnostics.StartupCrashDelay)
+            {
+                SimpleLogger.Instance.Error("[Generator] Emulator crashed after " + (int)runTime.TotalSeconds + "s.");
+                SetCustomError(LaunchDiagnostics.FromStartupCrash(exitCode, path));
+                return exitCode;
+            }
+
+            if (exitCode == unchecked((int)0xc0000005)) // Null pointer - happen sometimes with Yuzu
+            {
+                SimpleLogger.Instance.Warning("[Generator] Emulator crashed on exit (access violation) - ignored.");
+                return 0;
+            }
+
+            if (exitCode == unchecked((int)0xc0000374)) // Heap corruption - happen sometimes with scummvm
+            {
+                SimpleLogger.Instance.Warning("[Generator] Emulator crashed on exit (heap corruption) - ignored.");
+                return 0;
+            }
+
+            if (exitCode == unchecked((int)0xc000041d)) // Fatal exception in a window callback - happens with snes9x when quitting
+            {
+                SimpleLogger.Instance.Warning("[Generator] Emulator crashed on exit (callback exception) - ignored.");
+                return 0;
+            }
+
+
+            if (exitCode == -1 || exitCode == 1) // Happens with some emulators (WinUAE)
+                return 0;
+
+            if (exitCode == unchecked((int)0xC000013A)) // Console closed by the user
+                return 0;
+
+            // Unknown error : at least give the code to the user
+            if (exitCode != 0 && ExitCode != ExitCodes.CustomError)
+                SetCustomError(LaunchDiagnostics.FromUnknownExitCode(exitCode, path));
+
+            return exitCode;
         }
 
         /// <summary>

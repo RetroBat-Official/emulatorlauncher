@@ -14,30 +14,60 @@ namespace EmulatorLauncher
         /// Get the tattoo file to be applied to the bezel / control center.
         /// </summary>
         /// <returns> Path to the tattoo file. </returns>
+        /// <summary>
+        /// Get the tattoo file to be applied to the bezel / control center.
+        /// </summary>
+        /// <returns> Path to the tattoo file. </returns>
         public static string GetDefaultTatoo()
+        {
+            return FindTattooFile(out _);
+        }
+
+        /// <summary>
+        /// Tattoo file by priority : user game, user system, RetroBat game, generated from the game controls, RetroBat system.
+        /// No generated tattoo when RetroBat does not configure the controllers.
+        /// </summary>
+        /// <param name="userFile"> True if the file comes from the user folder. </param>
+        /// <returns> Path to the tattoo file, null if there is none. </returns>
+        private static string FindTattooFile(out bool userFile)
         {
             string system = Program.SystemConfig["system"];
             string emulator = Program.SystemConfig["emulator"];
             string core = Program.SystemConfig["core"];
             string rom = Program.SystemConfig["rom"];
-            string gameName = rom != null ? Path.GetFileNameWithoutExtension(rom) : "system";
+            string gameTattoo = GetGameTattooName(system, rom != null ? Path.GetFileNameWithoutExtension(rom) : "system");
+            string systemTattoo = GetTattooName(system, core, emulator);
 
-            string tattooFile = Path.Combine(Program.AppConfig.GetFullPath("user"), "tattoos", "games", system, GetGameTattooName(system, gameName));
-            if (!File.Exists(tattooFile))
-                tattooFile = Path.Combine(Program.AppConfig.GetFullPath("user"), "tattoos", "games", GetGameTattooName(system, gameName));
-            if (!File.Exists(tattooFile))
-                tattooFile = Path.Combine(Program.AppConfig.GetFullPath("user"), "tattoos", "default", GetTattooName(system, core, emulator));
-            if (!File.Exists(tattooFile))
-                tattooFile = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tattoos", "games", system, GetGameTattooName(system, gameName));
-            if (!File.Exists(tattooFile))
-                tattooFile = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tattoos", "games", GetGameTattooName(system, gameName));
-            if (!File.Exists(tattooFile))
-                tattooFile = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tattoos", "default", GetTattooName(system, core, emulator));
+            string userPath = Path.Combine(Program.AppConfig.GetFullPath("user"), "tattoos");
+            string retrobatPath = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tattoos");
 
-            if (!File.Exists(tattooFile))
-                return null;
+            userFile = true;
+            foreach (string file in new string[] {
+                Path.Combine(userPath, "games", system, gameTattoo),
+                Path.Combine(userPath, "games", gameTattoo),
+                Path.Combine(userPath, "default", systemTattoo),
+                Path.Combine(userPath, "default", system + ".png") })
+            {
+                if (File.Exists(file))
+                    return file;
+            }
 
-            return tattooFile;            
+            userFile = false;
+
+            // Generated tattoo describes the RetroBat mapping : not when controllers are not configured by RetroBat
+            bool autoControllers = Program.SystemConfig["disableautocontrollers"] != "1";
+
+            foreach (string file in new string[] {
+                Path.Combine(retrobatPath, "games", system, gameTattoo),
+                Path.Combine(retrobatPath, "games", gameTattoo),
+                autoControllers ? GetGeneratedTattoo() : null,
+                Path.Combine(retrobatPath, "default", systemTattoo) })
+            {
+                if (File.Exists(file))
+                    return file;
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -51,49 +81,29 @@ namespace EmulatorLauncher
         {
             SimpleLogger.Instance.Info("[GENERATOR] Tattoo enabled, fetching right tattoo file.");
 
-            string tattooFile = "";
-            Image tattoo = null;
-            string system = Program.SystemConfig["system"];
-            string core = Program.SystemConfig["core"];
-            bool userFile = true;
+            Image tattoo;
+            string tattooFile = FindTattooFile(out bool userFile);
 
-            string tattooName = GetTattooName(system, core, emulator);
+            if (tattooFile == null)
+            {
+                SimpleLogger.Instance.Info("[GENERATOR] Tattoo file not found.");
+                return inputPng;
+            }
+
+            if (!userFile && Program.SystemConfig["disableautocontrollers"] == "1")
+            {
+                SimpleLogger.Instance.Info("[GENERATOR] Tattoo file not displayed, use 'user' folder to display tattoo when autoconfigure is off");
+                return inputPng;
+            }
 
             try
             {
-                if (Program.SystemConfig.getOptBoolean("tattoo"))
-                {
-                    string rom = Program.SystemConfig["rom"];
-                    string gameName = rom != null ? Path.GetFileNameWithoutExtension(rom) : "system";
-                    tattooFile = Path.Combine(Program.AppConfig.GetFullPath("user"), "tattoos", "games", system, gameName + ".png");
-                    if (!File.Exists(tattooFile))
-                        tattooFile = Path.Combine(Program.AppConfig.GetFullPath("user"), "tattoos", "default", system + ".png");
-                    if (!File.Exists(tattooFile))
-                    {
-                        userFile = false;
-                        tattooFile = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tattoos", "games", system, gameName + ".png");
-                    }
-                    if (!File.Exists(tattooFile))
-                    {
-                        userFile = false;
-                        tattooFile = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tattoos", "default", tattooName);
-                    }
-                    if (!File.Exists(tattooFile))
-                    {
-                        SimpleLogger.Instance.Info("[GENERATOR] Tattoo file not found: " + tattooName);
-                        return inputPng;
-                    }
-                    tattoo = Image.FromFile(tattooFile);
-                }
-
-                if (Program.SystemConfig.isOptSet("disableautocontrollers") && Program.SystemConfig["disableautocontrollers"] == "1" && !userFile)
-                {
-                    SimpleLogger.Instance.Info("[GENERATOR] Tattoo file not displayed, use 'user' folder to display tattoo when autoconfigure is off");
-                    return inputPng;
-                }
+                // Loaded from a copy : the file stays free (generated tattoo, game center)
+                using (var file = Image.FromFile(tattooFile))
+                    tattoo = new Bitmap(file);
             }
-            catch 
-            { 
+            catch
+            {
                 SimpleLogger.Instance.Info("[GENERATOR] Error loading tattoo file: " + tattooFile);
                 return inputPng;
             }
@@ -172,7 +182,7 @@ namespace EmulatorLauncher
 
             finalImage.Save(outputPng, ImageFormat.Png);
 
-            SimpleLogger.Instance.Info("[GENERATOR] Tattoo file: " + tattooName);
+            SimpleLogger.Instance.Info("[GENERATOR] Tattoo file: " + tattooFile + (userFile ? " (user)" : ""));
             return outputPng;
         }
         #endregion

@@ -1282,6 +1282,119 @@ namespace EmulatorLauncher.Libretro
             return _mameParentRom;
         }
 
+        /// <summary>
+        /// lr-mame remap of the game in libretro_mame.yml (game or parent set, controller layout) : RetroArch button -> RetroPad id.
+        /// Null if the game has no entry (default remap).
+        /// </summary>
+        public static Dictionary<string, string> GetMameGameRemap(string system, string romName)
+        {
+            return GetCoreGameRemap("mame", system, romName);
+        }
+
+        /// <summary>
+        /// Remap of an arcade game in libretro_<core>_<system>.yml / libretro_<core>.yml, same search as SetupCoreGameRemaps :
+        /// game or parent set, with the controller layout. RetroArch button -> RetroPad id, null if the game has no entry.
+        /// </summary>
+        public static Dictionary<string, string> GetCoreGameRemap(string core, string system, string romName)
+        {
+            var ymlFiles = new List<YmlFile>() { LoadCoreMappingFile(core, system) };
+            string layout = GetMameControllerLayout();
+
+            YmlContainer game = FindGameMapping(ymlFiles, romName, layout, out _) ?? FindGameMapping(ymlFiles, GetMameParentRom(romName), layout, out _);
+            if (game == null || game["use"] == "default")
+                return null;
+
+            var ret = new Dictionary<string, string>();
+            foreach (var button in game.Elements.OfType<YmlElement>())
+                ret[button.Name] = button.Value;
+
+            return ret;
+        }
+
+        /// <summary>
+        /// mame2003_plus remap of the game, read as a libretro_mame.yml entry (lr-mame button numbers), same search as SetupCoreGameRemaps.
+        /// Entries translated in libretro_mame2003_plus.yml give the actions of their lr-mame entry. Null if the game has no per-game mapping.
+        /// </summary>
+        public static Dictionary<string, string> GetMame2003PlusGameRemap(string system, string romName)
+        {
+            var lrMameFile = LoadCoreMappingFile("mame", system);
+            var ymlFiles = new List<YmlFile>() { LoadCoreMappingFile("mame2003_plus", system), lrMameFile };
+            string layout = GetMameControllerLayout();
+
+            foreach (string name in new string[] { romName, GetMameParentRom(romName) })
+            {
+                var game = FindGameMapping(ymlFiles, name, layout, out YmlFile source);
+                if (game == null)
+                    continue;
+
+                if (game["use"] == "default")
+                    return null;
+
+                if (source != lrMameFile)
+                    game = FindGameMapping(new List<YmlFile>() { lrMameFile }, name, layout, out _);
+
+                if (game == null)
+                    return null;
+
+                var ret = new Dictionary<string, string>();
+                foreach (var button in game.Elements.OfType<YmlElement>())
+                    ret[button.Name] = button.Value;
+
+                return ret;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Game buttons moved by the lr-mame reference cfg (inputmapping\lr-mame, game or parent set) : MAME button -> joystick buttons.
+        /// Empty if the cfg does not move game buttons, null if a game button cannot be read.
+        /// </summary>
+        public static Dictionary<int, List<int>> GetMameCtrlButtons(string romName)
+        {
+            var ret = new Dictionary<int, List<int>>();
+
+            string cfgDir = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "resources", "inputmapping", "lr-mame");
+            string ctrlFile = Path.Combine(cfgDir, romName + ".cfg");
+            if (!File.Exists(ctrlFile))
+            {
+                string parent = GetMameParentRom(romName);
+                ctrlFile = string.IsNullOrEmpty(parent) ? null : Path.Combine(cfgDir, parent + ".cfg");
+                if (ctrlFile == null || !File.Exists(ctrlFile))
+                    return ret;
+            }
+
+            try
+            {
+                // Same block as the cfg injection : controller layout, else the first one
+                var systems = XDocument.Load(ctrlFile).Root?.Elements("system");
+                var system = systems?.FirstOrDefault(s => ((string)s.Attribute("name") ?? "").EndsWith("_" + GetMameControllerLayout())) ?? systems?.FirstOrDefault();
+                var ports = system?.Element("input")?.Elements("port");
+                if (ports == null)
+                    return ret;
+
+                foreach (var port in ports)
+                {
+                    var button = Regex.Match((string)port.Attribute("type") ?? "", @"^P1_BUTTON(\d+)$");
+                    if (!button.Success)
+                        continue;
+
+                    // "JOYCODE_1_BUTTON4 OR JOYCODE_1_BUTTON1", axis or hat codes are not controller buttons
+                    string seq = port.Element("newseq")?.Value ?? "";
+                    if (!Regex.IsMatch(seq, @"^\s*(JOYCODE_1_\w+|NONE)(\s+OR\s+JOYCODE_1_\w+)*\s*$"))
+                        return null;
+
+                    ret[int.Parse(button.Groups[1].Value)] = Regex.Matches(seq, @"JOYCODE_1_BUTTON(\d+)\b").Cast<Match>().Select(m => int.Parse(m.Groups[1].Value)).ToList();
+                }
+            }
+            catch
+            {
+                return null;
+            }
+
+            return ret;
+        }
+
         private static bool HasInputPorts(string cfgFile)
         {
             if (!File.Exists(cfgFile))

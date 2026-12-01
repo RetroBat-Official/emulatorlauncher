@@ -169,6 +169,7 @@
     </Compile>
     <Compile Include="Bezels\BezelFiles.cs" />
     <Compile Include="Bezels\BezelFiles.Tattoos.cs" />
+    <Compile Include="Bezels\BezelFiles.GameTattoo.cs" />
     <Compile Include="Bezels\FakeBezelFrm.cs">
       <SubType>Form</SubType>
     </Compile>

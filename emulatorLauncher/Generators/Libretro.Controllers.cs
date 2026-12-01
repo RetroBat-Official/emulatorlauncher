@@ -381,8 +381,8 @@ namespace EmulatorLauncher.Libretro
             };
 
             // some input adaptations for some cores...
-            // MAME service menu, Flycast arcade (core Test on L3): put Test on R3 and Service on L3
-            if (system == "mame" || (core == "flycast" && arcadeSystems.Contains(system)))
+            // MAME service menu, Flycast and Supermodel arcade (core Test on L3): put Test on R3 and Service on L3
+            if (system == "mame" || ((core == "flycast" || core == "supermodel") && arcadeSystems.Contains(system)))
             {
                 retroarchbtns[InputKey.l3] = "r3";
                 retroarchbtns[InputKey.r3] = "l3";

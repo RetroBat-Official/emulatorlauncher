@@ -907,8 +907,8 @@ namespace EmulatorLauncher
                     Features = EsFeatures.Load(Path.Combine(Program.AppConfig.GetFullPath("home"), "es_features.cfg"));
                 }
                 catch (Exception ex)
-                {                    
-                    WriteCustomErrorFile("[Error] es_features.cfg is invalid :\r\n" + ex.Message); // Delete custom err
+                {
+                    WriteCustomErrorFile(LaunchDiagnostics.Format("RetroBat could not read the emulator options.", "es_features.cfg is invalid : " + ex.Message, "Update RetroBat to restore this file, then try again."));
                     Environment.ExitCode = (int)ExitCodes.CustomError;
                     return;
                 }
@@ -930,9 +930,9 @@ namespace EmulatorLauncher
                     catch (Exception ex)
                     {
                         generator.Cleanup();
-                        
-                        Program.WriteCustomErrorFile(ex.Message);
-                        Environment.ExitCode = (int) ExitCodes.CustomError;
+
+                        Program.WriteCustomErrorFile(LaunchDiagnostics.FromGeneratorException(ex, SystemConfig["emulator"], SystemConfig["core"]));
+                        Environment.ExitCode = (int)ExitCodes.CustomError;
                         SimpleLogger.Instance.Error("[Generator] Exception : " + ex.Message, ex);
                         return;
                     }
@@ -1070,7 +1070,7 @@ namespace EmulatorLauncher
 
                 if (e.IsTerminating)
                 {
-                    Program.WriteCustomErrorFile(ex.Message);
+                    Program.WriteCustomErrorFile(LaunchDiagnostics.FromGeneratorException(ex, SystemConfig?["emulator"], SystemConfig?["core"]));
                     Environment.Exit((int)ExitCodes.CustomError);
                 }
             }

@@ -1179,6 +1179,7 @@ namespace EmulatorLauncher
             if (process == null)
                 return (int)ExitCodes.CustomError;
 
+            var runTime = Stopwatch.StartNew();
             Job.Current.AddProcess(process);
 
             if (process != null)
@@ -1209,7 +1210,7 @@ namespace EmulatorLauncher
                     User32.SetForegroundWindow(hWnd);
 
                 process.WaitForExit();
-                ret = ReportExitCode(process, path);
+                ret = HandleExitCode(ReportExitCode(process, path), runTime.Elapsed, path);
             }
 
             bezel?.Dispose();

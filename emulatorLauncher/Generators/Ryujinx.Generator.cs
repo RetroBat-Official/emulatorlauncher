@@ -339,14 +339,7 @@ namespace EmulatorLauncher
             string updatedJson = JsonConvert.SerializeObject(json, Formatting.Indented);
             File.WriteAllText(filePath, updatedJson);
 
-            // Also write the config file near the emulator in case it could not be deleted
-            string jsonNearExe = Path.Combine(path, "Config.json");
-            if (File.Exists(jsonNearExe))
-                File.WriteAllText(jsonNearExe, updatedJson);
-
-            string jsonNearExePortable = Path.Combine(path, "portable", "Config.json");
-            if (File.Exists(jsonNearExePortable))
-                File.WriteAllText(jsonNearExePortable, updatedJson);
+            // Copies near the emulator are written in Cleanup, once game directories are restored
         }
 
         public override void Cleanup()
@@ -362,11 +355,27 @@ namespace EmulatorLauncher
                 string jsonConfig = File.ReadAllText(_confPath);
                 dynamic json = JsonConvert.DeserializeObject(jsonConfig);
                 JObject dynRoot = (JObject)json;
-                    json.game_dirs = _savedGameDirs;
-                
+                json.game_dirs = _savedGameDirs;
+
                 // save config file
                 string updatedJson = JsonConvert.SerializeObject(json, Formatting.Indented);
                 File.WriteAllText(_confPath, updatedJson);
+
+                // Copies near the emulator get the restored game directories
+                WriteConfigCopies(updatedJson);
+            }
+        }
+
+        // Keep the config files near the emulator in sync (manual launch), only when they already exist
+        private void WriteConfigCopies(string updatedJson)
+        {
+            if (string.IsNullOrEmpty(_emulatorPath))
+                return;
+
+            foreach (var copy in new[] { Path.Combine(_emulatorPath, "Config.json"), Path.Combine(_emulatorPath, "portable", "Config.json") })
+            {
+                if (File.Exists(copy) && !copy.Equals(_confPath, StringComparison.OrdinalIgnoreCase))
+                    try { File.WriteAllText(copy, updatedJson); } catch { }
             }
         }
     }

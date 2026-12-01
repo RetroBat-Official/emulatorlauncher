@@ -412,6 +412,7 @@ namespace EmulatorLauncher
             new Eduke32Arg("DEF", "-h", true),
             new Eduke32Arg("DEF+", "-mh", false),
             new Eduke32Arg("MAP", "-map", true),
+            new Eduke32Arg("ADDON", "-addon", true)
         };
 
         public Eduke32Arg(string key, string argument, bool single)

@@ -1192,6 +1192,7 @@ namespace EmulatorLauncher
             var process = StartEmulator(path);
             if (process != null)
             {
+                var runTime = Stopwatch.StartNew();
                 Job.Current.AddProcess(process);
 
                 // Fit the window into the bezel viewport, only when the user chose a screen
@@ -1201,7 +1202,7 @@ namespace EmulatorLauncher
                 while (!process.WaitForExit(50))
                     Application.DoEvents();
 
-                ret = ReportExitCode(process, path);
+                ret = HandleExitCode(ReportExitCode(process, path), runTime.Elapsed, path);
             }
 
             bezel.Dispose();

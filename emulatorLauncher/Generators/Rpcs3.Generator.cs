@@ -266,19 +266,24 @@ namespace EmulatorLauncher
             if (process == null)
                 return ExitCode == ExitCodes.CustomError ? (int)ExitCodes.CustomError : 0;
 
+            var runTime = Stopwatch.StartNew();
             Job.Current.AddProcess(process);
 
             using (var escHook = new KeyboardInterceptor(process, new KeyTrigger(Keys.Escape)))
             {
                 process.WaitForExit();
 
-                ReportExitCode(process, path);
+                int exitCode = ReportExitCode(process, path);
 
-                // In some cases, the process seems to be launched again by the main one
-                process = Process.GetProcessesByName("rpcs3").FirstOrDefault();
-                process?.WaitForExit();
+                // In some cases, the process seems to be launched again by the main one : its first exit code means nothing
+                var relaunched = Process.GetProcessesByName("rpcs3").FirstOrDefault();
+                if (relaunched != null)
+                {
+                    relaunched.WaitForExit();
+                    return ExitCode == ExitCodes.CustomError ? (int)ExitCodes.CustomError : 0;
+                }
 
-                return ExitCode == ExitCodes.CustomError ? (int)ExitCodes.CustomError : 0;
+                return HandleExitCode(exitCode, runTime.Elapsed, path) != 0 ? (int)ExitCodes.CustomError : 0;
             }
         }
 

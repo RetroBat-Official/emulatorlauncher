@@ -5,6 +5,7 @@ using EmulatorLauncher.Common.Lightguns;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static EmulatorLauncher.ArcadeDuckDatabase;
 
 namespace EmulatorLauncher
 {
@@ -125,7 +126,7 @@ namespace EmulatorLauncher
             string controlsSection = "controls." + _section;
             ini.ClearSection(controlsSection);
 
-            var mapping = LoadYmlMapping();
+            var mapping = LoadYmlMapping(_game);
             var lines = new Dictionary<string, List<string>>();
             var wheel = GetWheelController();
 
@@ -347,7 +348,7 @@ namespace EmulatorLauncher
         /// Container of odin.yml : <set>_<layout>, <set>, <parent>_<layout>, <parent>, default_<layout>, default.
         /// Key : controller position. Value : Odin controls of player 1, separated by commas (coin and service are per player).
         /// </summary>
-        private Dictionary<string, List<string>> LoadYmlMapping()
+        private static Dictionary<string, List<string>> LoadYmlMapping(string game)
         {
             var ret = new Dictionary<string, List<string>>(StringComparer.InvariantCultureIgnoreCase);
 
@@ -366,13 +367,13 @@ namespace EmulatorLauncher
                 return ret;
             }
 
-            string layout = SystemConfig["controller_layout"];
+            string layout = Program.SystemConfig["controller_layout"];
             if (layout == "classic8")
                 layout = "6alternative";
 
-            var bases = new List<string> { _game };
+            var bases = new List<string> { game };
             string parent;
-            if (_parents.TryGetValue(_game, out parent))
+            if (_parents.TryGetValue(game, out parent))
                 bases.Add(parent);
             bases.Add("default");
 
@@ -399,6 +400,16 @@ namespace EmulatorLauncher
             }
 
             return ret;
+        }
+
+        /// <summary>
+        /// odin.yml controls of a game (same search as the controller configuration) and its odin.ini section, used by the generated tattoo.
+        /// </summary>
+        public static Dictionary<string, List<string>> GetGameMapping(string romName, out string section)
+        {
+            string game = romName.ToLowerInvariant();
+            section = _parents.TryGetValue(game, out string parent) ? parent : game;
+            return LoadYmlMapping(game);
         }
 
         // Versions of a game sharing the controls and the odin.ini sections of their parent (odin-games.json)

@@ -123,6 +123,8 @@ namespace EmulatorLauncher
             options.Add("fxaa=" + (SystemConfig.getOptBoolean("fxaa") ? "1" : "0"));
             options.Add("aniso=" + SystemConfig.GetValueOrDefault("anisotropic_filtering", "0"));
             options.Add("crt=" + SystemConfig.GetValueOrDefault("xbased_crt", "0"));
+            options.Add("signal=" + SystemConfig.GetValueOrDefault("xbased_signal", "off"));
+            options.Add("downsample=" + SystemConfig.GetValueOrDefault("xbased_downsample", "0"));
             options.Add("overscan=" + SystemConfig.GetValueOrDefault("xbased_overscan", "0"));
             options.Add("shaders=" + SystemConfig.GetValueOrDefault("xbased_shaders", "hybrid"));
             options.Add("prebuild=" + (SystemConfig.getOptBoolean("xbased_prebuild") || !SystemConfig.isOptSet("xbased_prebuild") ? "1" : "0"));
@@ -210,6 +212,9 @@ namespace EmulatorLauncher
 
                 // In-game menu inside the 4:3 picture when a RetroBat bezel covers the sides
                 ini.Set("ui.43", _bezelFileInfo != null ? "1" : "0");
+
+                // In-game menu Quit closes xbased (else it opens the xbased dashboard, 1.2.22)
+                ini.Set("ui.quit", "exit");
 
                 // Hard disk (game saves) in the RetroBat saves folder
                 string hddPath = GetHddPath(system);
@@ -375,6 +380,8 @@ namespace EmulatorLauncher
                 return ExitCode == ExitCodes.CustomError ? -1 : 0;
             }
 
+            var runTime = Stopwatch.StartNew();
+
             try
             {
                 Job.Current.AddProcess(process);
@@ -420,7 +427,7 @@ namespace EmulatorLauncher
             if (ret == 1 || ret == -1 || ret == unchecked((int)0xc0000005) || ret == unchecked((int)0xC000013A))
                 return 0;
 
-            return ret;
+            return HandleExitCode(ret, runTime.Elapsed, path);
         }
 
         /// <summary>
