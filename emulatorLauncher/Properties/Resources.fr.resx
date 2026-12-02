@@ -171,6 +171,10 @@ Voulez-vous l'installer maintenant ?</value>
   <data name="UnCompressing" xml:space="preserve">
     <value>Décompression de {0}...</value>
   </data>
+  <data name="ToolNotInstalled" xml:space="preserve">
+    <value>L'outil '{0}' n'est pas installé.
+Voulez-vous l'installer maintenant ?</value>
+  </data>
   <data name="UpdateAvailable" xml:space="preserve">
     <value>Une mise à jour de '{0}' est disponible :
 Version mise à jour : {1}

@@ -63,6 +63,52 @@ namespace EmulatorLauncher
 
         public static void StartDemulshooter(string emulator, string system, string rom, RawLightgun gun1, RawLightgun gun2 = null, RawLightgun gun3 = null, RawLightgun gun4 = null)
         {
+            // Install DemulShooter from the RetroBat store if missing
+            string dsExe = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "tools", "demulshooter", "DemulShooter.exe");
+            if (!Installer.InstallStorePackageIfMissing("DemulShooter", dsExe))
+            {
+                SimpleLogger.Instance.Warning("[WARNING] Demulshooter not available.");
+                return;
+            }
+
+            // Check DemulShooter supports the game before starting MameHooker or writing the ini file
+            if (!GetDemulshooterExecutable(emulator, rom, out string executable, out string dsPath))
+            {
+                SimpleLogger.Instance.Warning("[WARNING] Failed to launch DemulShooter.");
+                return;
+            }
+
+            string exe = Path.Combine(dsPath, executable);
+            if (!File.Exists(exe))
+            {
+                SimpleLogger.Instance.Warning("[WARNING] Demulshooter exe does not exist.");
+                return;
+            }
+
+            // Get DSVersion
+            try
+            {
+                var versionInfo = FileVersionInfo.GetVersionInfo(exe);
+                string version = versionInfo.FileMajorPart + "." + versionInfo.FileMinorPart + "." + versionInfo.FileBuildPart + "." + versionInfo.FilePrivatePart;
+                SimpleLogger.Instance.Info("[INFO] DemulShooter version: " + version);
+                Version ver = new Version();
+                if (Version.TryParse(version, out ver))
+                    _dsVersion = ver;
+            }
+            catch { SimpleLogger.Instance.Warning("[WARNING] Failed to get DemulShooter version."); }
+
+            if (!GetDemulshooterTarget(emulator, rom, out string target))
+            {
+                SimpleLogger.Instance.Info("[GUNS] Game not supported by DemulShooter (no target for " + emulator + ").");
+                return;
+            }
+
+            if (!GetDemulshooterRom(rom, emulator, _dsVersion, out string dsRom))
+            {
+                SimpleLogger.Instance.Info("[GUNS] Game not supported by DemulShooter : " + Path.GetFileNameWithoutExtension(rom));
+                return;
+            }
+
             // Kill MameHook if option is not enabled
             if (!Program.SystemConfig.isOptSet("use_mamehooker") || !Program.SystemConfig.getOptBoolean("use_mamehooker"))
             {
@@ -73,7 +119,7 @@ namespace EmulatorLauncher
             else if (Program.SystemConfig.getOptBoolean("use_mamehooker"))
             {
                 SimpleLogger.Instance.Info("[GUNS] Starting MameHook before DemulShooter");
-                
+
                 // Configure specific settings if needed
                 if (emulator == "m2emulator")
                 {
@@ -101,7 +147,7 @@ namespace EmulatorLauncher
                 }
 
                 Process mameHookProcess = MameHooker.StartMameHooker();
-                
+
                 if (mameHookProcess != null)
                 {
                     // Wait for MameHook to start
@@ -115,7 +161,7 @@ namespace EmulatorLauncher
 
             if (iniFile != null)
                 SimpleLogger.Instance.Info("[GUNS] Writing in DemulShooter ini file: " + iniFile);
-            
+
             using (var ini = new IniFile(iniFile, IniOptions.KeepEmptyValues | IniOptions.KeepEmptyLines))
             {
                 for (int i = 1; i <= 4; i++)
@@ -125,7 +171,7 @@ namespace EmulatorLauncher
                     string devName = "P" + i + "DeviceName";
                     ini.AppendValue("", devName, string.Empty);
                 }
-                
+
                 if (gun1 != null)
                     ini.WriteValue("", "P1DeviceName", gun1.DevicePath);
                 if (gun2 != null)
@@ -167,112 +213,71 @@ namespace EmulatorLauncher
             // DemulShooter.exe -target=demul07a -rom=confmiss -noresize -widescreen
             // DemulShooterX64.exe -target=seganu -rom=lma
 
-            if (GetDemulshooterExecutable(emulator, rom, out string executable, out string dsPath))
+            var commandArray = new List<string>();
+
+            commandArray.Add("-target=" + target);
+            commandArray.Add("-rom=" + dsRom);
+
+            if (emulator == "teknoparrot")
             {
-                string exe = Path.Combine(dsPath, executable);
+                if (target == "rpcs3")
+                    commandArray.Add("-pname=rpcs3.exe");
+                else if (target == "lindbergh")
+                    commandArray.Add("-pname=BudgieLoader");
 
-                if (!File.Exists(exe))
+                string romName = Path.GetFileNameWithoutExtension(rom);
+                if (teknoParrotGames.TryGetValue(romName, out var game))
                 {
-                    SimpleLogger.Instance.Warning("[WARNING] Demulshooter exe does not exist.");
-                    return;
-                }
+                    commandArray.Add("-noinput");
 
-                // Get DSVersion
-                try
-                {
-                    var versionInfo = FileVersionInfo.GetVersionInfo(exe);
-                    string version = versionInfo.FileMajorPart + "." + versionInfo.FileMinorPart + "." + versionInfo.FileBuildPart + "." + versionInfo.FilePrivatePart;
-                    SimpleLogger.Instance.Info("[INFO] DemulShooter version: " + version);
-                    Version ver = new Version();
-                    if (Version.TryParse(version, out ver))
-                        _dsVersion = ver;
-                }
-                catch { SimpleLogger.Instance.Warning("[WARNING] Failed to get DemulShooter version."); }
-                    
-                var commandArray = new List<string>();
+                    if (!string.IsNullOrEmpty(game.ExtraArgs))
+                        commandArray.Add(game.ExtraArgs);
 
-                if (GetDemulshooterTarget(emulator, rom, out string target))
-                    commandArray.Add("-target=" + target);
-                else
-                {
-                    SimpleLogger.Instance.Warning("[WARNING] Failed to launch DemulShooter, no target.");
-                    return;
-                }
-
-                if (GetDemulshooterRom(rom, emulator, _dsVersion, out string dsRom))
-                    commandArray.Add("-rom=" + dsRom);
-                else
-                {
-                    SimpleLogger.Instance.Warning("[WARNING] Failed to launch DemulShooter, no rom.");
-                    return;
-                }
-
-                if (emulator == "teknoparrot")
-                {
-                    if (target == "rpcs3")
-                        commandArray.Add("-pname=rpcs3.exe");
-                    else if (target == "lindbergh")
-                        commandArray.Add("-pname=BudgieLoader");
-
-                    string romName = Path.GetFileNameWithoutExtension(rom);
-                    if (teknoParrotGames.TryGetValue(romName, out var game))
-                    {
-                        commandArray.Add("-noinput");
-
-                        if (!string.IsNullOrEmpty(game.ExtraArgs))
-                            commandArray.Add(game.ExtraArgs);
-
-                        // Add optional arguments based on configuration
-                        if (Program.SystemConfig.getOptBoolean("tp_nocrosshair"))
-                            commandArray.Add("-nocrosshair");
-
-                        if (Program.SystemConfig.getOptBoolean("ds_nogun"))
-                            commandArray.Add("-nogun");
-                    }
-                }
-                else if (emulator == "demul")
-                {
-                    if (Program.SystemConfig.getOptBoolean("demul_noresize"))
-                        commandArray.Add("-noresize");
-                }
-                else if (emulator == "linuxloader")
-                {
-                    // Explicit process name, so Lindbergh hooks do not depend on DemulShooter default
-                    commandArray.Add("-pname=linuxloader");
-                }
-                else if (emulator == "windows" || emulator == "exelauncher")
-                {
-                    if (Program.SystemConfig.getOptBoolean("ds_nocrosshair"))
+                    // Add optional arguments based on configuration
+                    if (Program.SystemConfig.getOptBoolean("tp_nocrosshair"))
                         commandArray.Add("-nocrosshair");
 
                     if (Program.SystemConfig.getOptBoolean("ds_nogun"))
                         commandArray.Add("-nogun");
                 }
-
-                // Global verbose mode for all emulators
-                if (Program.SystemConfig.getOptBoolean("ds_verbose"))
-                    commandArray.Add("-v");
-
-                string args = string.Join(" ", commandArray);
-
-                var p = new ProcessStartInfo()
-                {
-                    FileName = exe,
-                    WorkingDirectory = dsPath,
-                    Arguments = args,
-                };
-                
-                using (Process process = new Process())
-                {
-                    SimpleLogger.Instance.Info("[INFO] Running Demulshooter: " + exe + " " + args);
-                    process.StartInfo = p;
-                    process.Start();
-                }
             }
-            else
+            else if (emulator == "demul")
             {
-                SimpleLogger.Instance.Warning("[WARNING] Failed to launch DemulShooter.");
-                return;
+                if (Program.SystemConfig.getOptBoolean("demul_noresize"))
+                    commandArray.Add("-noresize");
+            }
+            else if (emulator == "linuxloader")
+            {
+                // Explicit process name, so Lindbergh hooks do not depend on DemulShooter default
+                commandArray.Add("-pname=linuxloader");
+            }
+            else if (emulator == "windows" || emulator == "exelauncher")
+            {
+                if (Program.SystemConfig.getOptBoolean("ds_nocrosshair"))
+                    commandArray.Add("-nocrosshair");
+
+                if (Program.SystemConfig.getOptBoolean("ds_nogun"))
+                    commandArray.Add("-nogun");
+            }
+
+            // Global verbose mode for all emulators
+            if (Program.SystemConfig.getOptBoolean("ds_verbose"))
+                commandArray.Add("-v");
+
+            string args = string.Join(" ", commandArray);
+
+            var p = new ProcessStartInfo()
+            {
+                FileName = exe,
+                WorkingDirectory = dsPath,
+                Arguments = args,
+            };
+
+            using (Process process = new Process())
+            {
+                SimpleLogger.Instance.Info("[INFO] Running Demulshooter: " + exe + " " + args);
+                process.StartInfo = p;
+                process.Start();
             }
         }
 

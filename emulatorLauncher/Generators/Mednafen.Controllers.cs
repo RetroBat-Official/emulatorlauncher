@@ -2369,6 +2369,14 @@ namespace EmulatorLauncher
                             break;
                     }
                 }
+                // Default layout (L/R as Z/C): only swap triggers and shoulders
+                else if (switchTriggers)
+                {
+                    newMapping["ls"] = InputKey.pageup;
+                    newMapping["rs"] = InputKey.pagedown;
+                    newMapping["z"] = InputKey.l2;
+                    newMapping["c"] = InputKey.r2;
+                }
             }
             return newMapping;
         }

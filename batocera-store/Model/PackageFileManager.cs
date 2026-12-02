@@ -45,11 +45,12 @@ namespace batocera_store
             if (File.Exists(file))
             {
                 var packages = file.FromXml<StorePackages>();
-                if (packages != null)
+                if (packages != null && packages.Packages != null)
                     return packages.Packages;
             }
 
-            return null;
+            // Unreachable repository : no packages, so other repositories are still searched
+            return new Package[0];
         }
 
         static void DownloadControlFile(this Repository repo)

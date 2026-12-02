@@ -1,17 +1,18 @@
-﻿using System;
+﻿using EmulatorLauncher.Common;
+using EmulatorLauncher.Common.Compression;
+using EmulatorLauncher.Common.EmulationStation;
+using EmulatorLauncher.PadToKeyboard;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
-using System.IO;
-using System.Globalization;
-using EmulatorLauncher.Common.EmulationStation;
-using EmulatorLauncher.Common.Compression;
-using EmulatorLauncher.PadToKeyboard;
-using EmulatorLauncher.Common;
 
 namespace EmulatorLauncher
 {
@@ -31,6 +32,7 @@ namespace EmulatorLauncher
         private string _url;
         private string _installFolder;
         private bool _isUpdate;
+        private string _storePackage;
 
         private JoystickListener _joy;
         private bool _handleJoystick;
@@ -84,16 +86,17 @@ namespace EmulatorLauncher
             SetupLayout(InstallerLayout.ButtonsAndText);            
         }
 
-        public InstallerFrm(string name, string url, string installFolder) : this()
+        public InstallerFrm(string name, string url, string installFolder, bool handleJoystick = false) : this()
         {
             _url = url;
             _installFolder = installFolder;
+            _handleJoystick = handleJoystick;
 
             label1.Text = string.Format(Properties.Resources.CoreNotInstalled, name);
 
             SetupLayout(InstallerLayout.ButtonsAndText);
         }
-                        
+
         enum InstallerButtons
         {
             YesNo,
@@ -476,13 +479,99 @@ namespace EmulatorLauncher
 
         private void button1_Click(object sender, EventArgs e)
         {
-            if (!string.IsNullOrEmpty(_url) && !string.IsNullOrEmpty(_installFolder))
+            if (!string.IsNullOrEmpty(_storePackage))
+                RunStoreInstall(_storePackage);
+            else if (!string.IsNullOrEmpty(_url) && !string.IsNullOrEmpty(_installFolder))
                 DownloadAndInstall(_url, _installFolder);
             else
             {
                 DialogResult = System.Windows.Forms.DialogResult.OK;
                 Close();
             }
+        }
+
+        /// <summary>
+        /// Proposes to install a package from the RetroBat store (batocera-store.exe)
+        /// </summary>
+        public static bool InstallStorePackage(string packageName, string displayName)
+        {
+            using (var frm = new InstallerFrm())
+            {
+                frm._storePackage = packageName;
+                frm._handleJoystick = true;
+                frm.SetLabel(string.Format(Properties.Resources.ToolNotInstalled, displayName));
+                return frm.ShowDialog() == DialogResult.OK;
+            }
+        }
+
+        private void RunStoreInstall(string packageName)
+        {
+            SetupLayout(InstallerLayout.ProgressAndText);
+            label1.Text = string.Format(Properties.Resources.Downloading, packageName);
+            Refresh();
+
+            string error = null;
+
+            try
+            {
+                var psi = new ProcessStartInfo()
+                {
+                    FileName = Path.Combine(Program.LocalPath, "batocera-store.exe"),
+                    Arguments = "install \"" + packageName + "\"",
+                    WorkingDirectory = Program.LocalPath,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    StandardOutputEncoding = Encoding.UTF8
+                };
+
+                using (var process = Process.Start(psi))
+                {
+                    string line;
+                    while ((line = process.StandardOutput.ReadLine()) != null)
+                    {
+                        SimpleLogger.Instance.Info("[Store] " + line);
+
+                        // Store output : "Downloading <package> >>> 45%", "Extracting <package>", "OK" or an error line
+                        int idx = line.LastIndexOf(">>> ");
+                        int percent;
+                        if (idx >= 0 && int.TryParse(line.Substring(idx + 4).TrimEnd('%'), out percent))
+                            progressBar1.Value = Math.Max(0, Math.Min(100, percent));
+                        else if (line.StartsWith("Extracting") || line.StartsWith("Installing"))
+                        {
+                            progressBar1.Value = 100;
+                            label1.Text = Properties.Resources.Installing;
+                        }
+                        else if (line.StartsWith("Error") || line.StartsWith("Package ") || line.StartsWith("Not enough"))
+                            error = line;
+
+                        Refresh();
+                    }
+
+                    process.WaitForExit();
+
+                    if (process.ExitCode != 0 && error == null)
+                        error = "batocera-store exit code " + process.ExitCode;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+
+            if (error != null)
+            {
+                // OK button only closes the form
+                _storePackage = null;
+
+                SetupLayout(InstallerLayout.ButtonsAndText);
+                SetupButtons(InstallerButtons.Ok);
+                SetLabel(string.Format(Properties.Resources.ErrorOccured, error));
+                return;
+            }
+
+            DialogResult = System.Windows.Forms.DialogResult.OK;
+            Close();
         }
 
         private void button2_Click(object sender, EventArgs e)

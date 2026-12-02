@@ -174,6 +174,11 @@ namespace EmulatorLauncher
 
             string args = string.Join(" ", commandArray);
 
+            // U-Shoot starts linuxloader itself
+            var ushoot = PrepareUShoot(exe, args, gamePath, system);
+            if (ushoot != null)
+                return ushoot;
+
             return new ProcessStartInfo()
             {
                 FileName = exe,

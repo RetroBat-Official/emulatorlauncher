@@ -66,7 +66,10 @@ namespace EmulatorLauncher
             var wiiMapping = new InputKeyMapping(_wiiMapping);
             var extraMapping = new Dictionary<string, InputKey>();
 
-            if (Program.SystemConfig["controller_mode"] != "cc" && !romName.Contains(".cc."))
+            // Classic Controller (cc) and Classic Controller Pro (ccp) are handled in the else branch
+            bool classic = Program.SystemConfig["controller_mode"] == "cc" || Program.SystemConfig["controller_mode"] == "ccp" || romName.Contains(".cc.") || romName.Contains(".ccp.");
+
+            if (!classic)
             {
                 if (Program.SystemConfig["controller_mode"] == "side" || romName.Contains(".side."))
                 {
@@ -369,7 +372,7 @@ namespace EmulatorLauncher
             }
 
             // cc : Classic Controller Settings
-            else if (Program.SystemConfig["controller_mode"] == "cc" || Program.SystemConfig["controller_mode"] == "ccp" || romName.Contains(".cc.") || romName.Contains(".ccp."))
+            else
             {
                 bool revertall = Program.Features.IsSupported("wii_cc_buttons") && Program.SystemConfig.isOptSet("wii_cc_buttons") && Program.SystemConfig["wii_cc_buttons"] == "xbox";
 
