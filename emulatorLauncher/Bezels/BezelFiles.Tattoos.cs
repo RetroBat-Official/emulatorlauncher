@@ -201,6 +201,7 @@ namespace EmulatorLauncher
         static List<string> snesSystems = new List<string>() { "satellaview", "snes", "snes-msu1", "sgb", "sgb-msu1", "sufami", "sfc", "superfamicom", "supernintendo" };
         static List<string> amigaSystems = new List<string>() { "amiga500", "amiga1200", "amiga4000", "amigacdtv" };
         static List<string> md3buttonsLibretro = new List<string>() { "257", "1025", "1537", "773", "2" };
+        static List<string> sgbGameboyCores = new List<string>() { "mgba", "sameboy", "gearboy", "Gambatte" };
 
         /// <summary>
         /// Logic to determine the tattoo name to be used for the default tattoo file, based on system, core, emulator and various configuration options.
@@ -211,6 +212,10 @@ namespace EmulatorLauncher
         /// <returns> Name of the tatoo file. </returns>
         private static string GetTattooName(string system, string core, string emulator)
         {
+            // Super Game Boy run by a Game Boy emulator (no SNES pad) : Game Boy tattoo
+            if (system == "sgb" && (sgbGameboyCores.Contains(core) || emulator == "mgba"))
+                system = "gb";
+
             if (megadriveSystems.Contains(system))
                 system = "megadrive";
             else if (nesSystems.Contains(system))
@@ -235,11 +240,23 @@ namespace EmulatorLauncher
                 system = "arcade";
             else if (amigaSystems.Contains(system))
                 system = "amiga";
+            else if (system == "gba2players")
+                system = "gba";
+            else if (system == "ndsmultiplayer")
+                system = "nds";
+            else if (system == "wswanc")
+                system = "wswan";
 
             string ret = system;
             bool invertButtons = Program.SystemConfig.getOptBoolean("buttonsInvert");
 
-            if (system == "3ds")
+            if (system == "3do")
+            {
+                // Phoenix keeps the directions on the left stick unless the D-pad option is set
+                if (emulator == "phoenix" && !Program.SystemConfig.getOptBoolean("phoenix_dpad"))
+                    ret = "3do_phoenix";
+            }
+            else if (system == "3ds")
             {
                 bool revert = Program.SystemConfig.getOptBoolean("gamepadbuttons");
                 switch (emulator)
@@ -280,7 +297,10 @@ namespace EmulatorLauncher
                         ret = revert ? "3ds_revert" : "3ds";
                         break;
                     case "bizhawk":
-                        if (Program.SystemConfig["bizhawk3ds_analog_function"] == "C-Stick and Touchscreen Pointer" || !Program.SystemConfig.isOptSet("bizhawk3ds_analog_function"))
+                        // Without the option, BizHawk keeps the C-Stick on the right stick and the touchscreen on the mouse
+                        if (!Program.SystemConfig.isOptSet("bizhawk3ds_analog_function"))
+                            ret = revert ? "3ds_revert" : "3ds";
+                        else if (Program.SystemConfig["bizhawk3ds_analog_function"] == "C-Stick and Touchscreen Pointer")
                             ret = revert ? "3ds_stylus_cstick_revert" : "3ds_stylus_cstick";
                         else if (Program.SystemConfig["bizhawk3ds_analog_function"] == "Touchscreen Pointer")
                             ret = revert ? "3ds_stylus_revert" : "3ds_stylus";
@@ -289,10 +309,117 @@ namespace EmulatorLauncher
                         break;
                 }
             }
+            else if (system == "amiga" || system == "amigacd32")
+            {
+                // Amiga Forever applies its own controller settings
+                if (emulator == "amigaforever")
+                    ret = "unknown";
+                else if (system == "amiga" && emulator == "amiberry")
+                    ret = "amiga_amiberry";
+                else if (system == "amiga" && emulator == "winuae")
+                    ret = "amiga_winuae";
+            }
+            else if (system == "arcade")
+            {
+                if (!string.IsNullOrEmpty(Program.SystemConfig["controller_layout"]))
+                {
+                    string layout = Program.SystemConfig["controller_layout"];
+                    ret = system + "_" + layout;
+                }
+            }
+            else if (system == "atari2600")
+            {
+                switch (emulator)
+                {
+                    case "libretro":
+                        if (core == "stella2014")
+                            ret = "atari2600_stella2014";
+                        break;
+                    case "stella":
+                        ret = "atari2600_stella";
+                        break;
+                    case "bizhawk":
+                        ret = "atari2600_bizhawk";
+                        break;
+                }
+            }
+            else if (system == "atari5200")
+            {
+                if (emulator == "libretro" && core == "a5200")
+                {
+                    if (Program.SystemConfig["a5200_controller1"] == "257")
+                        ret += "_keypad";
+                    if (Program.SystemConfig["a5200_input_hack"] == "dual_stick")
+                        ret += "_dualstick";
+                }
+                else if (emulator == "libretro" && core == "atari800")
+                {
+                    // Only the 5200 joystick (default) has a known layout
+                    if (!Program.SystemConfig.isOptSet("a800_controller1") || Program.SystemConfig["a800_controller1"] == "769")
+                        ret = Program.SystemConfig["a800_control_hacks"] == "enabled" ? "atari5200_atari800_dualstick" : "atari5200_atari800";
+                    else
+                        ret = "unknown";
+                }
+            }
+            else if (system == "atari7800")
+            {
+                if (emulator == "bizhawk")
+                    ret = "atari7800_bizhawk";
+            }
+            else if (system == "cdi")
+            {
+                // zcdi : gamepad only (mouse and light gun types have no pad layout)
+                if (emulator == "libretro" && core == "zcdi")
+                {
+                    string type = Program.SystemConfig["zcdi_controller1"];
+                    ret = string.IsNullOrEmpty(type) || type == "1" ? "cdi_zcdi" : "unknown";
+                }
+                // lr-mame and MAME : layout not checked yet
+                else if (emulator == "mame64" || core == "mame")
+                    ret = "unknown";
+            }
+            else if (system == "channelf")
+            {
+                if (emulator == "bizhawk")
+                    ret = "channelf_bizhawk";
+            }
+            else if (system == "colecovision")
+            {
+                switch (emulator)
+                {
+                    case "libretro":
+                        if (core == "jollycv" || core == "bluemsx" || core == "fbneo")
+                            ret = "colecovision_" + core;
+                        break;
+                    case "openmsx":
+                        ret = "colecovision_openmsx";
+                        break;
+                    // Same layout for the three standalone emulators
+                    case "ares":
+                    case "bizhawk":
+                    case "mesen":
+                        ret = "colecovision_ares";
+                        break;
+                }
+            }
             else if (system == "dreamcast")
             {
-                if (Program.SystemConfig.getOptBoolean("dreamcast_use_shoulders"))
+                bool shoulders = Program.SystemConfig.getOptBoolean("dreamcast_use_shoulders");
+
+                // Flycast standalone : Z / C on the other shoulder pair, second D-pad on the right stick
+                if (emulator == "flycast")
+                    ret = shoulders ? "dreamcast_flycast_lr" : "dreamcast_flycast";
+                else if (shoulders)
                     ret = "dreamcast_lr";
+            }
+            else if (system == "gamecom")
+            {
+                // MAME standalone reads its xml mapping (default layout only), lr-mame keeps the core mapping
+                if (emulator == "mame64")
+                {
+                    string layout = Program.SystemConfig["controller_layout"];
+                    ret = string.IsNullOrEmpty(layout) || layout == "default" ? "gamecom_mame" : "unknown";
+                }
             }
             else if (system == "gamecube" || system == "gc")
             {
@@ -323,6 +450,9 @@ namespace EmulatorLauncher
                         {
                             case "gambatte":
                                 ret = invertButtons ? "gb_gambatte_invert" : "gb_gambatte";
+                                break;
+                            case "mgba":
+                                ret = invertButtons ? "gb_turbo_invert" : "gb_turbo";
                                 break;
                             default:
                                 ret = invertButtons ? "gb_invert" : "gb";
@@ -407,9 +537,19 @@ namespace EmulatorLauncher
                         ret = "jaguar";
                         break;
                     case "bigpemu":
-                        ret = "jaguar_bigpemu";
+                        ret = Program.SystemConfig.getOptBoolean("bigpemu_analogstick") ? "jaguar_bigpemu_ls" : "jaguar_bigpemu";
                         break;
                 }
+            }
+            else if (system == "laseractive")
+            {
+                // Mega LD : Mega Drive pad, LD-ROM² : PC Engine pad
+                if (emulator == "ares" && core == "MegaLD")
+                    ret = "megadrive";
+                else if (emulator == "libretro" && core == "geargrafx")
+                    ret = Program.SystemConfig["geargrafx_controller"] == "769" ? "pcengine_geargrafx_6buttons" : "pcengine_geargrafx";
+                else
+                    ret = "pcengine_simple";
             }
             else if (system == "lynx")
             {
@@ -419,7 +559,7 @@ namespace EmulatorLauncher
                         switch (core)
                         {
                             case "handy":
-                            case "gearlynx":
+                            case "mednafen_lynx":
                                 ret = "lynx_lr_handy";
                                 break;
                         }
@@ -431,7 +571,12 @@ namespace EmulatorLauncher
             }
             else if (system == "mastersystem")
             {
-                if (Program.SystemConfig.getOptBoolean("rotate_buttons"))
+                bool rotate = Program.SystemConfig.getOptBoolean("rotate_buttons");
+
+                // Mednafen adds rapid fire buttons on the free face buttons
+                if (emulator == "mednafen")
+                    ret = rotate ? "mastersystem_rotate_turbo" : "mastersystem_turbo";
+                else if (rotate)
                     ret = "mastersystem_rotate";
             }
             else if (system == "megadrive")
@@ -552,6 +697,11 @@ namespace EmulatorLauncher
                         break;
                 }
             }
+            else if (system == "megaduck")
+            {
+                // SameDuck and MAME use the Game Boy layout (B South, A East)
+                ret = "gb";
+            }
             else if (system == "n64")
             {
                 switch (emulator)
@@ -603,6 +753,7 @@ namespace EmulatorLauncher
                         switch (core)
                         {
                             case "melondsds":
+                            case "melondsds_splitscreen":
                                 ret = "nds_melondsds";
                                 break;
                             case "desmume":
@@ -639,6 +790,12 @@ namespace EmulatorLauncher
                         else
                             ret = "nds_bizhawk";
                         break;
+                    case "desmume":
+                        if (Program.SystemConfig.getOptBoolean("desmume_analog"))
+                            ret = Program.SystemConfig.getOptBoolean("desmume_gamepadButtons") ? "nds_desmume_ls_invert" : "nds_desmume_ls";
+                        else
+                            ret = Program.SystemConfig.getOptBoolean("desmume_gamepadButtons") ? "nds_desmume_invert" : "nds_desmume";
+                        break;
                 }
             }
             else if (system == "neogeo")
@@ -659,6 +816,8 @@ namespace EmulatorLauncher
                                             ret = "neogeo_modern";
                                         else if (layout == "261")
                                             ret = "neogeo_6buttonpad";
+                                        else if (layout.StartsWith("custom_"))
+                                            ret = "neogeo_" + layout;
                                     }
                                     else
                                         ret = "neogeo_classic";
@@ -786,6 +945,14 @@ namespace EmulatorLauncher
                         break;
                 }
             }
+            else if (system == "odyssey2")
+            {
+                // MAME uses the keyboard for the keypad
+                if (emulator == "mame64" || core == "mame")
+                    ret = "unknown";
+                else if (emulator == "bizhawk")
+                    ret = "odyssey2_bizhawk";
+            }
             else if (system == "pcengine")
             {
                 switch (emulator)
@@ -804,10 +971,8 @@ namespace EmulatorLauncher
                                 ret = "pcengine_simple";
                                 break;
                             case "geargrafx":
-                                if (Program.SystemConfig.isOptSet("geargrafx_controller") && Program.SystemConfig["geargrafx_controller"] == "769")
-                                    ret = "pcengine_simple_6buttons";
-                                else
-                                    ret = "pcengine_simple";
+                                // Turbo toggles on the triggers
+                                ret = Program.SystemConfig["geargrafx_controller"] == "769" ? "pcengine_geargrafx_6buttons" : "pcengine_geargrafx";
                                 break;
                         }
                         break;
@@ -851,9 +1016,17 @@ namespace EmulatorLauncher
                         break;
                 }
             }
-            else if (system == "psx")
+            else if (system == "playdia")
             {
-                if (Program.SystemConfig.isOptSet("psx_triggerswap"))
+                if (Program.SystemConfig.getOptBoolean("playdiaemu_swap_ab"))
+                    ret = "playdia_swap";
+            }
+            else if (system == "psx" && emulator != "bizhawk")
+            {
+                // DuckStation : left / right stick, other emulators : switch (right stick), not available in BizHawk
+                if (Program.SystemConfig["psx_triggerswap"] == "left")
+                    ret = "psx_triggers_lstick";
+                else if (Program.SystemConfig["psx_triggerswap"] == "right" || Program.SystemConfig.getOptBoolean("psx_triggerswap"))
                     ret = "psx_triggers_rstick";
             }
             else if (system == "ps2")
@@ -883,28 +1056,20 @@ namespace EmulatorLauncher
             }
             else if (system == "saturn")
             {
+                // No layout chosen : L/R as Z/C
                 bool switchTriggers = Program.SystemConfig.getOptBoolean("saturn_invert_triggers");
-                if (Program.SystemConfig.isOptSet("saturn_padlayout") && !string.IsNullOrEmpty(Program.SystemConfig["saturn_padlayout"]))
+                switch (Program.SystemConfig["saturn_padlayout"])
                 {
-                    switch (Program.SystemConfig["saturn_padlayout"])
-                    {
-                        case "lr_yz":
-                            if (switchTriggers)
-                                ret = "saturn_lr_yz_invert_triggers";
-                            else
-                                ret = "saturn_lr_yz";
-                            break;
-                        case "lr_xz":
-                            if (switchTriggers)
-                                ret = "saturn_lr_xz_invert_triggers";
-                            else
-                                ret = "saturn_lr_xz";
-                            break;
-                        case "lr_zc":
-                            if (switchTriggers)
-                                ret = "saturn_invert_triggers";
-                            break;
-                    }
+                    case "lr_yz":
+                        ret = switchTriggers ? "saturn_lr_yz_invert_triggers" : "saturn_lr_yz";
+                        break;
+                    case "lr_xz":
+                        ret = switchTriggers ? "saturn_lr_xz_invert_triggers" : "saturn_lr_xz";
+                        break;
+                    default:
+                        if (switchTriggers)
+                            ret = "saturn_invert_triggers";
+                        break;
                 }
             }
             else if (system == "snes")
@@ -929,10 +1094,8 @@ namespace EmulatorLauncher
                                 ret = "pcengine_simple";
                                 break;
                             case "geargrafx":
-                                if (Program.SystemConfig.isOptSet("geargrafx_controller") && Program.SystemConfig["geargrafx_controller"] == "769")
-                                    ret = "pcengine_simple_6buttons";
-                                else
-                                    ret = "pcengine_simple";
+                                // Turbo toggles on the triggers, as on PC Engine
+                                ret = Program.SystemConfig["geargrafx_controller"] == "769" ? "pcengine_geargrafx_6buttons" : "pcengine_geargrafx";
                                 break;
                         }
                         break;
@@ -956,6 +1119,36 @@ namespace EmulatorLauncher
                         break;
                 }
             }
+            else if (system == "vectrex")
+            {
+                if (emulator == "bizhawk")
+                    ret = "vectrex_bizhawk";
+            }
+            else if (system == "virtualboy")
+            {
+                if (emulator == "bizhawk")
+                    ret = "virtualboy_bizhawk";
+            }
+            else if (system == "wii")
+                ret = GetWiiTattooName(emulator, core);
+            else if (system == "wswan")
+            {
+                switch (emulator)
+                {
+                    case "libretro":
+                        {
+                            // Select rotates the screen only in manual mode (default), controls follow the orientation
+                            string display = Program.SystemConfig["mednafen_wswan_rotate"];
+                            bool manual = string.IsNullOrEmpty(display) || display == "manual";
+                            bool portrait = Program.SystemConfig.isOptSet("mednafen_wswan_rotatekeymap") ? Program.SystemConfig["mednafen_wswan_rotatekeymap"] == "enabled" : display == "portrait";
+                            ret = (portrait ? "wswan_portrait" : "wswan") + (manual ? "_rotate" : "");
+                        }
+                        break;
+                    case "mednafen":
+                        ret = Program.SystemConfig["mednafen_controller_type"] == "gamepadraa" ? "wswan_mednafen_vertical" : "wswan_mednafen";
+                        break;
+                }
+            }
             else if (system == "zeldaclassic")
             {
                 if (emulator == "zquestclassic")
@@ -963,21 +1156,72 @@ namespace EmulatorLauncher
                 else if (Program.SystemConfig.getOptBoolean("zc_swap_buttons"))
                     ret = "zeldaclassic_swap";
             }
-            else if (system == "playdia")
+            
+            return ret + ".png";
+        }
+
+        static readonly string[] wiiStickModes = { "is", "it", "in", "si", "ti", "ni", "st", "ts", "sn", "ns", "tn", "nt" };
+        static readonly string[] wiiAccessories = { "udraw", "tatacon", "guitar", "drumsrb", "drumsgh", "drawsome", "turntable", "ds", "tt" };
+
+        /// <summary>
+        /// Wii : emulated Wiimote modes of Dolphin and of the libretro core (same rules as the controller generators).
+        /// Real Wiimotes, guns and accessories have no tattoo.
+        /// </summary>
+        private static string GetWiiTattooName(string emulator, string core)
+        {
+            if (Program.SystemConfig.getOptBoolean("use_guns"))
+                return "unknown";
+
+            if (emulator == "libretro" && core == "dolphin")
             {
-                if (Program.SystemConfig.getOptBoolean("playdiaemu_swap_ab"))
-                    ret = "playdia_swap";
-            }
-            else if (system == "arcade")
-            {
-                if (!string.IsNullOrEmpty(Program.SystemConfig["controller_layout"]))
-                {
-                    string layout = Program.SystemConfig["controller_layout"];
-                    ret = system + "_" + layout;
-                }
+                // Pointer on the mouse : no pad layout for the right stick
+                if (Program.SystemConfig["dolphin_ir_mode"] == "2")
+                    return "unknown";
+
+                string device = Program.SystemConfig["dolphin_p1_controller"];
+                if (string.IsNullOrEmpty(device) || device == "1")
+                    return "wii_lr";
+                if (device == "513")
+                    return "wii_lr_side";
+                if (device == "769")
+                    return "wii_lr_nunchuk";
+                if (device == "1025")
+                    return "wii_lr_cc";
+                if (device == "1281")
+                    return "wii_lr_ccp";
+                return "unknown";
             }
 
-            return ret + ".png";
+            if (emulator != "dolphin" || !Program.SystemConfig.isOptSet("emulatedwiimotes") || !Program.SystemConfig.getOptBoolean("emulatedwiimotes"))
+                return "unknown";
+
+            // Mode from the option, or from a tag in the rom name (.cc., .side., .ni. ...)
+            string mode = Program.SystemConfig["controller_mode"];
+            if (string.IsNullOrEmpty(mode))
+            {
+                string romName = Path.GetFileName(Program.SystemConfig["rom"] ?? "");
+                string[] tags = { "cc", "ccp", "side" };
+                foreach (var tag in tags)
+                    if (romName.Contains("." + tag + "."))
+                        mode = tag;
+                foreach (var tag in wiiStickModes)
+                    if (romName.Contains("." + tag + "."))
+                        mode = tag;
+                foreach (var tag in wiiAccessories)
+                    if (romName.Contains("." + tag + "."))
+                        mode = tag;
+            }
+
+            if (string.IsNullOrEmpty(mode))
+                return "wii_dolphin";
+            if (mode == "cc" || mode == "ccp")
+                return Program.SystemConfig["wii_cc_buttons"] == "xbox" ? "wii_dolphin_cc_xbox" : "wii_dolphin_cc";
+            if (mode == "side")
+                return "wii_dolphin_side";
+            if (Array.IndexOf(wiiStickModes, mode) >= 0)
+                return "wii_dolphin_" + mode + (mode.Contains("n") && Program.SystemConfig.getOptBoolean("nunchuk_swing") ? "_swing" : "");
+
+            return "unknown";
         }
 
         private static string GetGameTattooName(string system, string gameName)

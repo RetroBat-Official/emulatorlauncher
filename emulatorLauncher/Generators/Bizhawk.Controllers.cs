@@ -530,13 +530,11 @@ namespace EmulatorLauncher
                 }
             }
 
-            if (system == "colecovision")
+            // Keys 9 and 0 on the right stick : not readable in D-Input mode (keyboard only)
+            if (system == "colecovision" && isDInput)
             {
-                for (int i = 1; i < 3; i++)
-                {
-                    controllerConfig["P" + i + " Key 0"] = "";
-                    controllerConfig["P" + i + " Key 9"] = "";
-                }
+                controllerConfig["P" + playerIndex + " Key 9"] = "";
+                controllerConfig["P" + playerIndex + " Key 0"] = "";
             }
 
             if (system == "gba" && SystemConfig.getOptBoolean("bizhawk_gba_turbo"))
@@ -1280,14 +1278,16 @@ namespace EmulatorLauncher
             { InputKey.right,               "Right"},
             { InputKey.a,                   "L" },
             { InputKey.b,                   "R" },
-            { InputKey.x,                   "Key 1" },
-            { InputKey.y,                   "Key 2" },
-            { InputKey.pagedown,            "Key 3" },
-            { InputKey.pageup,              "Key 4" },
-            { InputKey.r2,                  "Key 5" },
-            { InputKey.l2,                  "Key 6" },
-            { InputKey.r3,                  "Key 7" },
-            { InputKey.l3,                  "Key 8" },
+            { InputKey.y,                   "Key 1" },
+            { InputKey.x,                   "Key 2" },
+            { InputKey.pageup,              "Key 3" },
+            { InputKey.l2,                  "Key 4" },
+            { InputKey.pagedown,            "Key 5" },
+            { InputKey.r2,                  "Key 6" },
+            { InputKey.l3,                  "Key 7" },
+            { InputKey.r3,                  "Key 8" },
+            { InputKey.rightanalogdown,     "Key 9" },
+            { InputKey.rightanalogright,    "Key 0" },
             { InputKey.select,              "Star" },
             { InputKey.start,               "Pound" }
         };
@@ -1312,26 +1312,6 @@ namespace EmulatorLauncher
             { InputKey.r3,              "Right Stick, Button" }
         };
 
-        private static readonly InputKeyMapping dualshockNymaGTMapping = new InputKeyMapping()
-        {
-            { InputKey.up,              "D-Pad Up"},
-            { InputKey.down,            "D-Pad Down"},
-            { InputKey.left,            "D-Pad Left" },
-            { InputKey.right,           "D-Pad Right"},
-            { InputKey.a,               "X" },
-            { InputKey.b,               "○" },
-            { InputKey.y,               "□" },
-            { InputKey.x,               "△" },
-            { InputKey.pageup,          "L1" },
-            { InputKey.pagedown,        "R1" },
-            { InputKey.select,          "Select" },
-            { InputKey.start,           "Start" },
-            { InputKey.rightanalogdown, "L2" },
-            { InputKey.rightanalogup,   "R2" },
-            { InputKey.l3,              "Left Stick, Button" },
-            { InputKey.r3,              "Right Stick, Button" }
-        };
-
         private static readonly InputKeyMapping dualshockOctoMapping = new InputKeyMapping()
         {
             { InputKey.up,              "Up"},
@@ -1348,26 +1328,6 @@ namespace EmulatorLauncher
             { InputKey.start,           "Start" },
             { InputKey.l2,              "L2" },
             { InputKey.r2,              "R2" },
-            { InputKey.l3,              "L3" },
-            { InputKey.r3,              "R3" }
-        };
-
-        private static readonly InputKeyMapping dualshockOctoGTMapping = new InputKeyMapping()
-        {
-            { InputKey.up,              "Up"},
-            { InputKey.down,            "Down"},
-            { InputKey.left,            "Left" },
-            { InputKey.right,           "Right"},
-            { InputKey.a,               "Cross" },
-            { InputKey.b,               "Circle" },
-            { InputKey.y,               "Square" },
-            { InputKey.x,               "Triangle" },
-            { InputKey.pageup,          "L1" },
-            { InputKey.pagedown,        "R1" },
-            { InputKey.select,          "Select" },
-            { InputKey.start,           "Start" },
-            { InputKey.rightanalogdown, "L2" },
-            { InputKey.rightanalogup,   "R2" },
             { InputKey.l3,              "L3" },
             { InputKey.r3,              "R3" }
         };
@@ -1712,7 +1672,7 @@ namespace EmulatorLauncher
             { InputKey.down,            "Down"},
             { InputKey.left,            "Left" },
             { InputKey.right,           "Right"},
-            { InputKey.b,               "F" }
+            { InputKey.a,               "F" }
         };
 
         private static readonly InputKeyMapping pceMapping = new InputKeyMapping()
@@ -2250,14 +2210,14 @@ namespace EmulatorLauncher
                             break;
                     }
                 }
-            }
-
-            else if (system == "psx" && Program.SystemConfig.getOptBoolean("psx_triggerswap"))
-            {
-                if (core == "Nymashock")
-                    return dualshockNymaGTMapping;
-                else
-                    return dualshockOctoGTMapping;
+                // Default layout (L/R as Z/C): only swap triggers and shoulders
+                else if (switchTriggers)
+                {
+                    newMapping[InputKey.pageup] = "L";
+                    newMapping[InputKey.pagedown] = "R";
+                    newMapping[InputKey.l2] = "Z";
+                    newMapping[InputKey.r2] = "C";
+                }
             }
 
             return newMapping;

@@ -511,8 +511,8 @@ namespace EmulatorLauncher
 
             else if (jGenSystem == "genesis")
             {
-                string cType = Program.SystemConfig["genesis_p" + playerIndex + "_type"];
-                if (Program.SystemConfig.isOptSet("megadrive_control_layout") && cType != "ThreeButton")
+                // Layouts only apply to the 6-button pad (md_3buttons sets ThreeButton in the generator)
+                if (Program.SystemConfig.isOptSet("megadrive_control_layout") && !Program.SystemConfig.getOptBoolean("md_3buttons"))
                 {
                     switch (Program.SystemConfig["megadrive_control_layout"])
                     {

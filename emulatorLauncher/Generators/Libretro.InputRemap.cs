@@ -244,6 +244,12 @@ namespace EmulatorLauncher.Libretro
                 }
                 #endregion
 
+                #region colecovision, vectrex
+                // Cores reading the left stick themselves (keys 9 / 0, analog joystick) : no D-pad on the left stick
+                if ((core == "gearcoleco" || core == "vecx") && !Program.SystemConfig.isOptSet("analogToDpad"))
+                    inputremap["input_player" + i + "_analog_dpad_mode"] = "0";
+                #endregion
+
                 #region dreamcast
                 if (system == "dreamcast")
                 {
@@ -334,6 +340,32 @@ namespace EmulatorLauncher.Libretro
                 if (system == "gamegear")
                 {
                     if (core == "fbneo")
+                    {
+                        inputremap["input_player" + i + "_btn_a"] = "0";
+                        inputremap["input_player" + i + "_btn_b"] = "8";
+                    }
+                }
+                #endregion
+
+                #region intellivision
+                // FreeIntv: Left action on south and Right action on east, like BizHawk and jzIntv
+                if (system == "intellivision" && core == "freeintv")
+                {
+                    inputremap["input_player" + i + "_btn_a"] = "0";
+                    inputremap["input_player" + i + "_btn_b"] = "8";
+                }
+                #endregion
+
+                #region lynx
+                // Align all cores on Handy: A east, B south, Option 1 on L, Option 2 on R
+                if (system == "lynx")
+                {
+                    if (core == "mednafen_lynx")
+                    {
+                        inputremap["input_player" + i + "_btn_l"] = "11";
+                        inputremap["input_player" + i + "_btn_r"] = "10";
+                    }
+                    else if (core == "holani")
                     {
                         inputremap["input_player" + i + "_btn_a"] = "0";
                         inputremap["input_player" + i + "_btn_b"] = "8";
@@ -836,19 +868,6 @@ namespace EmulatorLauncher.Libretro
                     inputremap["input_player" + i + "_btn_l3"] = "13";
                     inputremap["input_player" + i + "_btn_l2"] = "-1";
                     inputremap["input_player" + i + "_btn_r2"] = "-1";
-                }
-                #endregion
-
-                #region supergrafx
-                if (system == "supergrafx")
-                {
-                    if (core == "geargrafx")
-                    {
-                        inputremap["input_player" + i + "_btn_l"] = "12";
-                        inputremap["input_player" + i + "_btn_l2"] = "-1";
-                        inputremap["input_player" + i + "_btn_r"] = "13";
-                        inputremap["input_player" + i + "_btn_r2"] = "-1";
-                    }
                 }
                 #endregion
 

@@ -111,7 +111,7 @@ namespace EmulatorLauncher
             if (joy == null)
                 return;
 
-            bool switchTriggers = (_system == "n64" || _system == "n64dd") && (!SystemConfig.isOptSet("ares64_inputprofile") || SystemConfig["ares64_inputprofile"] == "zl");
+            bool switchTriggers = (_system == "n64" || _system == "n64dd") && (!SystemConfig.isOptSet("ares64_inputprofile") || SystemConfig["ares64_inputprofile"] == "zl" || SystemConfig["ares64_inputprofile"] == "xbox");
             bool xboxLayout = (_system == "n64" || _system == "n64dd") && (SystemConfig.isOptSet("ares64_inputprofile") && SystemConfig["ares64_inputprofile"] == "xbox");
 
             string guid = ctrl.Guid.ToLowerInvariant();
@@ -356,6 +356,14 @@ namespace EmulatorLauncher
                 // Avenue Pad 6 : IV on North, V on L-Bumper
                 vpad["L-Bumper"] = GetInputKeyName(ctrl, InputKey.x, padId);
                 vpad["Y..North"] = GetInputKeyName(ctrl, InputKey.pageup, padId);
+            }
+            else if (_system == "wswan" || _system == "wswanc")
+            {
+                // Y pad like the other emulators : Y1 on RT, Y2 on RB, Y3 on LT, Y4 on LB (ares reads Y1-Y4 from LB, LT, RB, RT)
+                vpad["L-Bumper"] = GetInputKeyName(ctrl, InputKey.r2, padId);
+                vpad["L-Trigger"] = GetInputKeyName(ctrl, InputKey.pagedown, padId);
+                vpad["R-Bumper"] = GetInputKeyName(ctrl, InputKey.l2, padId);
+                vpad["R-Trigger"] = GetInputKeyName(ctrl, InputKey.pageup, padId);
             }
 
             SimpleLogger.Instance.Info("[INFO] Assigned controller " + ctrl.DevicePath + " to player : " + ctrl.PlayerIndex.ToString());

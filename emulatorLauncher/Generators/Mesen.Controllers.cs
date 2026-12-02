@@ -334,51 +334,21 @@ namespace EmulatorLauncher
                 mapping["Start"] = isXInput ? (4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.start])) : (8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.start]));
                 mapping["Select"] = isXInput ? (4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.select])) : (8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.select]));
             }
-            
+
             else if (mesenSystem == "Cv")
             {
+                // Same layout as ares : fires on South / East, keys 1-8 on face buttons, shoulders and stick clicks, 9 / 0 on the right stick, * on Select, # on Start
+                InputKey[] cvKeys = { InputKey.up, InputKey.down, InputKey.left, InputKey.right, InputKey.a, InputKey.b,
+                    InputKey.y, InputKey.x, InputKey.pageup, InputKey.l2, InputKey.pagedown, InputKey.r2, InputKey.l3, InputKey.r3,
+                    InputKey.rightanalogdown, InputKey.rightanalogright, InputKey.select, InputKey.start };
+
                 List<int> cvbuttons = new List<int>();
-                if (isXInput)
+                foreach (var key in cvKeys)
                 {
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.up]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.down]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.left]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.right]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.y]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.a]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.select]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.start]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.pageup]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.l2]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.pagedown]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.r2]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogup]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogdown]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogleft]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogright]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.x]));
-                    cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[InputKey.b]));
-                }
-                else
-                {
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.up]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.down]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.left]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.right]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.y]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.a]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.select]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.start]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.pageup]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.l2]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.pagedown]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.r2]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogup]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogdown]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogleft]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.rightanalogright]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.x]));
-                    cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[InputKey.b]));
+                    if (isXInput)
+                        cvbuttons.Add(4096 + index * 256 + 1 + xbuttonNames.IndexOf(inputKeyMapping[key]));
+                    else
+                        cvbuttons.Add(8192 + index * 256 + dibuttonNames.IndexOf(inputKeyMapping[key]));
                 }
 
                 mapping["ColecoVisionControllerButtons"] = new JArray(cvbuttons);
