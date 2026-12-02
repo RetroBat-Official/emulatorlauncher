@@ -1077,7 +1077,26 @@ namespace EmulatorLauncher
 
         public void DownloadAndInstall(ProgressChangedEventHandler progress = null)
         {
-            DownloadAndInstall(PackageUrl, GetInstallFolder(), progress);           
+            DownloadAndInstall(PackageUrl, GetInstallFolder(), progress);
+        }
+
+        /// <summary>
+        /// Proposes to install a missing tool from the RetroBat store (batocera-store.exe).
+        /// Returns true if the checked file is available.
+        /// </summary>
+        public static bool InstallStorePackageIfMissing(string packageName, string checkFile, string displayName = null)
+        {
+            if (File.Exists(checkFile))
+                return true;
+
+            SimpleLogger.Instance.Info("[Installer] " + checkFile + " not found, proposing store package '" + packageName + "'.");
+
+            if (!Misc.IsAvailableNetworkActive() || !File.Exists(Path.Combine(Program.LocalPath, "batocera-store.exe")))
+                return false;
+
+            InstallerFrm.InstallStorePackage(packageName, displayName ?? packageName);
+
+            return File.Exists(checkFile);
         }
 
         #region CollectVersions

@@ -418,16 +418,30 @@ namespace EmulatorLauncher.Properties {
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
-        
+
         /// <summary>
         ///   Recherche une chaîne localisée semblable à Tattoo.
         /// </summary>
-        internal static string Tatoo {
-            get {
+        internal static string Tatoo
+        {
+            get
+            {
                 return ResourceManager.GetString("Tatoo", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Recherche une chaîne localisée semblable à The tool &apos;{0}&apos; is not installed.
+        ///Install now ?.
+        /// </summary>
+        internal static string ToolNotInstalled
+        {
+            get
+            {
+                return ResourceManager.GetString("ToolNotInstalled", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Recherche une chaîne localisée semblable à Decompressing {0}.
         /// </summary>

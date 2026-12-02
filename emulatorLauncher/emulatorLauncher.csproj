@@ -183,6 +183,7 @@
     <Compile Include="Common\SystemShaders.cs" />
     <Compile Include="Common\Wheels.cs" />
     <Compile Include="Demulshooter\Demulshooter.cs" />
+    <Compile Include="Demulshooter\UShoot.cs" />
     <Compile Include="MameHooker\MameHooker.cs" />
     <Compile Include="MameHooker\MameHooker.Model2.cs" />
     <Compile Include="MameHooker\MameHooker.Supermodel.cs" />
