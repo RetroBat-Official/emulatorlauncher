@@ -2809,7 +2809,7 @@ namespace EmulatorLauncher.Libretro
             "melondsds_splitscreen", "mupen64plus_next", "mupen64plus_next_gles3", "nekop2", "noods", "np2kai", "nxengine", "o2em", "openlara", "opera", "parallel_n64", "pcsx2", "pd777", "play", "playdiaemu", "pocketcdg", "ppsspp", 
             "prboom", "prosystem", "puae", "race", "reminiscence", "retro8", "sameduck", "scummvm", "sm2", "superbroswar", "supermodel", "swanstation", "theodore", "tic80", "tyrquake", "uzem",
             "v_bear", "vecx", "vice_x128", "vice_x64", "vice_x64sc", "vice_xpet", "vice_xplus4", "vice_xvic", "vitaquake2", "vitaquake2-rogue", "vitaquake2-xatrix", "vitaquake2-zaero", 
-            "yabasanshiro", "yabause", "zc255" };
+            "yabasanshiro", "yabause", "zc255", "zesarpcw" };
 
         // No savestate support - netplay unavailable (lockstep needs at least basic savestates)
         static List<string> coreNoNetplay = new List<string>() { "arduous", "b2", "bennugd", "cannonball", "cemu", "dice", "dinothawr", "doukutsu_rs", "easyrpg", "emux_gb",

@@ -311,6 +311,7 @@ namespace EmulatorLauncher.Libretro
                 { "ymir", "Emir" },
                 { "zc255", "Zelda Classic 2.55 Prototype" },
                 { "zcdi", "zcdi" },
+                { "zesarpcw", "ZEsarPCW" },
             };
 
             if (coreNames.TryGetValue(core, out string ret))
@@ -507,6 +508,7 @@ namespace EmulatorLauncher.Libretro
             ConfigureYmir(retroarchConfig, coreSettings, system, core);
             ConfigureZc255(retroarchConfig, coreSettings, system, core);
             ConfigureZcdi(retroarchConfig, coreSettings, system, core);
+            ConfigureZEsarPCW(retroarchConfig, coreSettings, system, core);
 
             if (coreSettings.IsDirty)
                 coreSettings.Save(Path.Combine(RetroarchPath, "retroarch-core-options.cfg"), true);
@@ -7233,6 +7235,39 @@ namespace EmulatorLauncher.Libretro
 
             // Peacekeeper light gun, port 1 only
             SetupLightGuns(retroarchConfig, "4", core);
+        }
+
+        private void ConfigureZEsarPCW(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
+        {
+            if (core != "zesarpcw")
+                return;
+
+            // System
+            BindFeature(coreSettings, "zesarpcw_model", "zesarpcw_model", "PCW8512 (512K)");
+            BindBoolFeatureOn(coreSettings, "zesarpcw_cpm_autolaunch", "zesarpcw_cpm_autolaunch", "enabled", "disabled");
+
+            // Video
+            BindFeature(coreSettings, "zesarpcw_colour_mode", "zesarpcw_colour_mode", "[0] Monochrome (native) [720x256]");
+            BindBoolFeatureOn(coreSettings, "zesarpcw_allow_videomode_change", "zesarpcw_allow_videomode_change", "enabled", "disabled");
+            BindFeature(coreSettings, "zesarpcw_cga_palette", "zesarpcw_cga_palette", "Green/Red/Brown");
+            BindFeature(coreSettings, "zesarpcw_crop", "zesarpcw_crop", "disabled");
+            BindFeature(coreSettings, "zesarpcw_phosphor", "zesarpcw_phosphor", "Green");
+
+            // Audio
+            BindBoolFeatureOn(coreSettings, "zesarpcw_ay_chip", "zesarpcw_ay_chip", "enabled", "disabled");
+            BindBoolFeatureOn(coreSettings, "zesarpcw_beeper", "zesarpcw_beeper", "enabled", "disabled");
+            BindBoolFeature(coreSettings, "zesarpcw_fdc_sound", "zesarpcw_fdc_sound", "enabled", "disabled");
+            BindFeature(coreSettings, "zesarpcw_audio_rate", "zesarpcw_audio_rate", "15600 Hz (native)");
+
+            // On-screen keyboard on L3 by default : SELECT is the RetroArch hotkey
+            BindFeature(coreSettings, "zesarpcw_osk_button", "zesarpcw_osk_button", "L3");
+            BindFeature(coreSettings, "zesarpcw_osk_layout", "zesarpcw_osk_layout", "UK");
+            BindFeature(coreSettings, "zesarpcw_osk_transparent", "zesarpcw_osk_transparent", "Solid - Full");
+            BindFeature(coreSettings, "zesarpcw_osk_release", "zesarpcw_osk_release", "60 ms");
+
+            // Custom mapping is set in the RetroArch menu : only written when chosen in ES
+            if (SystemConfig.isOptSet("zesarpcw_keyboard_mapping"))
+                coreSettings["zesarpcw_keyboard_mapping"] = SystemConfig["zesarpcw_keyboard_mapping"];
         }
         #endregion
     }
