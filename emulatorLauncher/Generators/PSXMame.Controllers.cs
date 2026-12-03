@@ -105,13 +105,16 @@ namespace EmulatorLauncher
                         ("port", new XAttribute("type", "UI_PAUSE"),
                             new XElement("newseq", new XAttribute("type", "standard"), joy + GetDinputMapping(ctrlr, "back", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "b", xinputCtrl) + " OR KEYCODE_P")));
 
+                    // Test (service mode) on R3, service credit on L3, unless disabled
+                    bool testService = ArcadeTestService();
+
                     input.Add(new XElement
-                        ("port", new XAttribute("type", "P1_GAMBLE_SERVICE"),
-                            new XElement("newseq", new XAttribute("type", "standard"), joy + GetDinputMapping(ctrlr, "leftstick", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "rightstick", xinputCtrl) + " OR KEYCODE_0")));
+                        ("port", new XAttribute("type", "SERVICE"),
+                            new XElement("newseq", new XAttribute("type", "standard"), (testService ? joy + GetDinputMapping(ctrlr, "rightstick", xinputCtrl) + " OR " : "") + "KEYCODE_0")));
 
                     input.Add(new XElement
                         ("port", new XAttribute("type", "SERVICE1"),
-                            new XElement("newseq", new XAttribute("type", "standard"), joy + GetDinputMapping(ctrlr, "leftstick", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "rightstick", xinputCtrl) + " OR KEYCODE_9")));
+                            new XElement("newseq", new XAttribute("type", "standard"), (testService ? joy + GetDinputMapping(ctrlr, "leftstick", xinputCtrl) + " OR " : "") + "KEYCODE_9")));
 
                     // Standard joystick buttons and directions
                     if (analogtodpad)

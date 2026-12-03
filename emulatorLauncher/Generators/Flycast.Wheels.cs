@@ -19,7 +19,7 @@ namespace EmulatorLauncher
             Dictionary<string, int> same_wheel = new Dictionary<string, int>();
             int nsameWheel = 0;
 
-            bool serviceMenu = SystemConfig.isOptSet("flycast_service_menu") && SystemConfig.getOptBoolean("flycast_service_menu");
+            bool serviceMenu = ArcadeTestService("flycast_service_menu");
             bool racingController = SystemConfig.isOptSet("flycast_racing_controller") && SystemConfig.getOptBoolean("flycast_racing_controller");
             bool racingControllerP1 = racingController || SystemConfig["flycast_controller1"] == "15";
             bool racingControllerP2 = racingController || SystemConfig["flycast_controller2"] == "15";

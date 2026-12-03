@@ -169,7 +169,7 @@ namespace EmulatorLauncher
             commandArray.Add("-g");
             commandArray.Add("\"" + gamePath + "\"");
 
-            if (SystemConfig.getOptBoolean("ll_testmode"))
+            if (ArcadeStartInTest("ll_testmode"))
                 commandArray.Add("-t");
 
             string args = string.Join(" ", commandArray);

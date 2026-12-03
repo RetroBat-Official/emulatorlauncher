@@ -107,11 +107,14 @@ namespace EmulatorLauncher
                     }
                 }
 
-                // Test = L3 + R3 in Play! : both on the R3 button when the game does not use them
-                if (map["l3"].Count == 0 || map["l3"].SequenceEqual(new[] { "leftstick" }))
-                    map["l3"] = new List<string>() { "rightstick" };
-                if (map["r3"].Count == 0)
-                    map["r3"] = new List<string>() { "rightstick" };
+                // Test = L3 + R3 in Play! : both on the R3 button when the game does not use them (service is Select in Play!)
+                if (ArcadeTestService())
+                {
+                    if (map["l3"].Count == 0 || map["l3"].SequenceEqual(new[] { "leftstick" }))
+                        map["l3"] = new List<string>() { "rightstick" };
+                    if (map["r3"].Count == 0)
+                        map["r3"] = new List<string>() { "rightstick" };
+                }
             }
 
             SetPreference(cfg, pref + "analog.sensitivity", "float", "1.000000");

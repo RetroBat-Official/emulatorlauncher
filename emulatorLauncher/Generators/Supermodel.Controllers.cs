@@ -344,7 +344,7 @@ namespace EmulatorLauncher
 
             // Star Wars Trilogy (Model 3) needs the X axis inverted, Model 1 and Model 2 games reverse it themselves
             string analogXInv = SystemConfig["system"] == "model1" || SystemConfig["system"] == "model2" ? "" : "_INV";
-            bool enableServiceMenu = SystemConfig.isOptSet("m3_service") && SystemConfig.getOptBoolean("m3_service");
+            bool enableServiceMenu = ArcadeTestService("m3_service");
 
             // Invert indexes option
             if (multiplayer && tech == "xinput")

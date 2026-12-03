@@ -1062,6 +1062,20 @@ namespace EmulatorLauncher
         }
         #endregion
 
+        #region arcade start in test mode
+        /// <summary>
+        /// Start the arcade game in its test menu : common option, off by default.
+        /// The former emulator option is still read while the common one is not set.
+        /// </summary>
+        protected static bool ArcadeStartInTest(string legacyOption = null)
+        {
+            if (Program.SystemConfig.isOptSet("arcade_start_test"))
+                return Program.SystemConfig.getOptBoolean("arcade_start_test");
+
+            return !string.IsNullOrEmpty(legacyOption) && Program.SystemConfig.getOptBoolean(legacyOption);
+        }
+        #endregion
+
         #region sdl3
         /// <summary>
         /// Mirror the SDL3 generation linked by the emulator when RetroBat enumerates SDL3 controllers

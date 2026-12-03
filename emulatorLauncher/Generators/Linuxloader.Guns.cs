@@ -120,7 +120,7 @@ namespace EmulatorLauncher
 
             string testMenu = UShoot.GetOptionName(_ushootTemplate, "TEST Menu");
             if (testMenu != null)
-                options[testMenu] = SystemConfig.getOptBoolean("ll_testmode") ? "True" : "False";
+                options[testMenu] = ArcadeStartInTest("ll_testmode") ? "True" : "False";
 
             string hideConsole = UShoot.GetOptionName(_ushootTemplate, "Hide Console");
             if (hideConsole != null)

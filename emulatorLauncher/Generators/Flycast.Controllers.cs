@@ -346,7 +346,7 @@ namespace EmulatorLauncher
             int index = ctrl.SdlController != null ? ctrl.SdlController.Index : ctrl.DeviceIndex;
             int playerIndex = ctrl.PlayerIndex;
             string deviceName = ctrl.SdlController != null ? ctrl.SdlController.Name : ctrl.Name;
-            bool serviceMenu = SystemConfig.isOptSet("flycast_service_menu") && SystemConfig.getOptBoolean("flycast_service_menu");
+            bool serviceMenu = ArcadeTestService("flycast_service_menu");
 
             //Define tech (SDL or XInput)
             string tech = ctrl.IsXInputDevice ? "XInput" : "SDL";

@@ -19,6 +19,8 @@ namespace EmulatorLauncher
         private const int PAD_Y = 2004;   // NORTH
         private const int PAD_BACK = 2005;
         private const int PAD_START = 2007;
+        private const int PAD_L3 = 2008;
+        private const int PAD_R3 = 2009;
         private const int PAD_LB = 2010;
         private const int PAD_RB = 2011;
 
@@ -80,6 +82,13 @@ namespace EmulatorLauncher
             ini.WriteValue("chihiro.jvs", "start", PAD_START.ToString());
             ini.WriteValue("chihiro.jvs", "coin", PAD_BACK.ToString());
             ini.WriteValue("chihiro.jvs", "card_in", btnB.ToString());
+
+            // Test on R3, service on L3 (one code per binding), keyboard 0 / 9 when disabled
+            if (ArcadeTestService())
+            {
+                ini.WriteValue("chihiro.jvs", "service", PAD_L3.ToString());
+                ini.WriteValue("chihiro.jvs", "test", PAD_R3.ToString());
+            }
 
             // Driving: left stick steers, triggers are the pedals, shoulders the
             // sequential shifter (Crazy Taxi, OutRun 2, Maximum Tune)

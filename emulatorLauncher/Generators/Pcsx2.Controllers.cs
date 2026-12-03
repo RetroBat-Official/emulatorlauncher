@@ -287,16 +287,10 @@ namespace EmulatorLauncher
                 pcsx2ini.AppendValue("JVS", "P2_Start", azerty ? "Keyboard/Eacute" : "Keyboard/2");
                 pcsx2ini.AppendValue("JVS", "P1_Button1", "Keyboard/Return");
 
-                if (SystemConfig.getOptBoolean("pcsx2_servicemode"))
-                {
-                    pcsx2ini.WriteValue("JVS", "TestMode", "true");
-                    pcsx2ini.WriteValue("JVS", "ToggleTestMode", azerty ? "Keyboard/Agrave" : "Keyboard/0");
-                    pcsx2ini.WriteValue("JVS", "P1_Service", azerty ? "Keyboard/Ccedilla" : "Keyboard/9");
-                }
-                else
-                {
-                    pcsx2ini.WriteValue("JVS", "TestMode", "false");
-                }
+                // Test DIP switch off at boot, toggled with 0, service on 9
+                pcsx2ini.WriteValue("JVS", "TestMode", ArcadeStartInTest("pcsx2_servicemode") ? "true" : "false");
+                pcsx2ini.WriteValue("JVS", "ToggleTestMode", azerty ? "Keyboard/Agrave" : "Keyboard/0");
+                pcsx2ini.WriteValue("JVS", "P1_Service", azerty ? "Keyboard/Ccedilla" : "Keyboard/9");
             }
         }
 
@@ -538,20 +532,17 @@ namespace EmulatorLauncher
                     {
                         pcsx2ini.WriteValue("JVS", "Coin1", techPadNumber + GetDInputKeyName(dinputController, "back"));
 
-                        if (SystemConfig.getOptBoolean("pcsx2_servicemode"))
+                        // Test DIP switch off at boot, toggled with R3, service on L3, keys 0 / 9 kept
+                        pcsx2ini.WriteValue("JVS", "TestMode", ArcadeStartInTest("pcsx2_servicemode") ? "true" : "false");
+                        pcsx2ini.Remove("JVS", "ToggleTestMode");
+                        pcsx2ini.Remove("JVS", "P1_Service");
+                        if (ArcadeTestService())
                         {
-                            pcsx2ini.Remove("JVS", "ToggleTestMode");
-                            pcsx2ini.Remove("JVS", "P1_Service");
-                            pcsx2ini.WriteValue("JVS", "TestMode", "true");
                             pcsx2ini.WriteValue("JVS", "ToggleTestMode", techPadNumber + GetDInputKeyName(dinputController, "rightstick"));
-                            pcsx2ini.AppendValue("JVS", "ToggleTestMode", azerty ? "Keyboard/Agrave" : "Keyboard/0");
                             pcsx2ini.WriteValue("JVS", "P1_Service", techPadNumber + GetDInputKeyName(dinputController, "leftstick"));
-                            pcsx2ini.AppendValue("JVS", "P1_Service", azerty ? "Keyboard/Ccedilla" : "Keyboard/9");
                         }
-                        else
-                        {
-                            pcsx2ini.WriteValue("JVS", "TestMode", "false");
-                        }
+                        pcsx2ini.AppendValue("JVS", "ToggleTestMode", azerty ? "Keyboard/Agrave" : "Keyboard/0");
+                        pcsx2ini.AppendValue("JVS", "P1_Service", azerty ? "Keyboard/Ccedilla" : "Keyboard/9");
 
                         pcsx2ini.WriteValue("JVS", "P1_Up", techPadNumber + GetDInputKeyName(dinputController, "buttonup", 0, isXinput));
                         pcsx2ini.WriteValue("JVS", "P1_Right", techPadNumber + GetDInputKeyName(dinputController, "buttonright", 0, isXinput));
@@ -942,20 +933,17 @@ namespace EmulatorLauncher
                     {
                         pcsx2ini.WriteValue("JVS", "Coin1", techPadNumber + GetInputKeyName(ctrl, InputKey.select, tech));
 
-                        if (SystemConfig.getOptBoolean("pcsx2_servicemode"))
+                        // Test DIP switch off at boot, toggled with R3, service on L3, keys 0 / 9 kept
+                        pcsx2ini.WriteValue("JVS", "TestMode", ArcadeStartInTest("pcsx2_servicemode") ? "true" : "false");
+                        pcsx2ini.Remove("JVS", "ToggleTestMode");
+                        pcsx2ini.Remove("JVS", "P1_Service");
+                        if (ArcadeTestService())
                         {
-                            pcsx2ini.Remove("JVS", "ToggleTestMode");
-                            pcsx2ini.Remove("JVS", "P1_Service");
-                            pcsx2ini.WriteValue("JVS", "TestMode", "true");
                             pcsx2ini.WriteValue("JVS", "ToggleTestMode", techPadNumber + GetInputKeyName(ctrl, InputKey.r3, tech));
-                            pcsx2ini.AppendValue("JVS", "ToggleTestMode", azerty ? "Keyboard/Agrave" : "Keyboard/0");
                             pcsx2ini.WriteValue("JVS", "P1_Service", techPadNumber + GetInputKeyName(ctrl, InputKey.l3, tech));
-                            pcsx2ini.AppendValue("JVS", "P1_Service", azerty ? "Keyboard/Ccedilla" : "Keyboard/9");
                         }
-                        else
-                        {
-                            pcsx2ini.WriteValue("JVS", "TestMode", "false");
-                        }
+                        pcsx2ini.AppendValue("JVS", "ToggleTestMode", azerty ? "Keyboard/Agrave" : "Keyboard/0");
+                        pcsx2ini.AppendValue("JVS", "P1_Service", azerty ? "Keyboard/Ccedilla" : "Keyboard/9");
 
                         pcsx2ini.WriteValue("JVS", "P1_Up", techPadNumber + GetInputKeyName(ctrl, InputKey.up, tech));
                         pcsx2ini.WriteValue("JVS", "P1_Right", techPadNumber + GetInputKeyName(ctrl, InputKey.right, tech));

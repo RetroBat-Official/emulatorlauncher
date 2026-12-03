@@ -1532,7 +1532,7 @@ namespace EmulatorLauncher
         {
             bool dinput = tech == "dinput";
 
-            if (!SystemConfig.isOptSet("m2_enable_service") || !SystemConfig.getOptBoolean("m2_enable_service"))
+            if (!ArcadeTestService("m2_enable_service"))
             {
                 bytes[startByte] = (byte)0x0A;
                 bytes[startByte + 1] = 0x00;

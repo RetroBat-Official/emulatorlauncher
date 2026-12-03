@@ -211,7 +211,7 @@ namespace EmulatorLauncher
             if (ctrl == null)
                 return;
 
-            bool testService = SystemConfig.getOptBoolean("ll_testmode");
+            bool testService = ArcadeTestService();
             bool isXinput = ctrl.IsXInputDevice;
 
             int cIndex = playerindex - 1;
@@ -297,7 +297,7 @@ namespace EmulatorLauncher
             ini.WriteValue("Config", "FLYING_Y_DeadZone", flyingDeadzone);
             ini.WriteValue("Config", "Throttle_DeadZone", flyingDeadzone);
 
-            // Common section : RetroBat standard (select = coin, start = start, R3 / L3 = test / service in test mode)
+            // Common section : RetroBat standard (select = coin, start = start, R3 / L3 = test / service)
             string start = padMapped ? GetPadInput("start", null, false, gcIndex, dinputController, isXinput) : null;
             string select = padMapped ? GetPadInput("select", null, false, gcIndex, dinputController, isXinput) : null;
 

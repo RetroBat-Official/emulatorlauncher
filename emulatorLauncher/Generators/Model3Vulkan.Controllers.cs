@@ -428,7 +428,7 @@ namespace EmulatorLauncher
         /// </summary>
         private Dictionary<string, string> GetDefaultPadMapping()
         {
-            bool service = SystemConfig.getOptBoolean("m3_service");
+            bool service = ArcadeTestService("m3_service");
             bool shoulders = SystemConfig.getOptBoolean("model3_racingshoulder");
 
             var map = new Dictionary<string, string>
