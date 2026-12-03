@@ -808,19 +808,31 @@ namespace EmulatorLauncher
 
             if (system == "segastv" && playerIndex == 1)
             {
+                bool testService = ArcadeTestService();
+
                 if (dinput)
                 {
                     cfg["command.insert_coin"] = "joystick " + deviceID + " " + GetDinputMapping(dinputCtrl, buttonMapping[InputKey.select], nbAxis, hatfix);
-                    if (!string.IsNullOrEmpty(GetDinputMapping(dinputCtrl, buttonMapping[InputKey.r3], nbAxis, hatfix)))
+                    if (testService && !string.IsNullOrEmpty(GetDinputMapping(dinputCtrl, buttonMapping[InputKey.r3], nbAxis, hatfix)))
                         cfg["ss.input.builtin.builtin.stv_test"] = "joystick " + deviceID + " " + GetDinputMapping(dinputCtrl, buttonMapping[InputKey.r3], nbAxis, hatfix);
-                    if (!string.IsNullOrEmpty(GetDinputMapping(dinputCtrl, buttonMapping[InputKey.l3], nbAxis, hatfix)))
+                    if (testService && !string.IsNullOrEmpty(GetDinputMapping(dinputCtrl, buttonMapping[InputKey.l3], nbAxis, hatfix)))
                         cfg["ss.input.builtin.builtin.stv_service"] = "joystick " + deviceID + " " + GetDinputMapping(dinputCtrl, buttonMapping[InputKey.l3], nbAxis, hatfix);
                 }
                 else
                 {
                     cfg["command.insert_coin"] = "joystick " + deviceID + " " + buttonMapping[InputKey.select];
-                    cfg["ss.input.builtin.builtin.stv_test"] = "joystick " + deviceID + " " + buttonMapping[InputKey.r3];
-                    cfg["ss.input.builtin.builtin.stv_service"] = "joystick " + deviceID + " " + buttonMapping[InputKey.l3];
+                    if (testService)
+                    {
+                        cfg["ss.input.builtin.builtin.stv_test"] = "joystick " + deviceID + " " + buttonMapping[InputKey.r3];
+                        cfg["ss.input.builtin.builtin.stv_service"] = "joystick " + deviceID + " " + buttonMapping[InputKey.l3];
+                    }
+                }
+
+                // Common option off : Test 0, Service 9 on the keyboard (the cfg file keeps previous values)
+                if (!testService)
+                {
+                    cfg["ss.input.builtin.builtin.stv_test"] = "keyboard 0x0 39";
+                    cfg["ss.input.builtin.builtin.stv_service"] = "keyboard 0x0 38";
                 }
             }
 

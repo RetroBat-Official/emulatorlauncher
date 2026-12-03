@@ -65,8 +65,12 @@ namespace EmulatorLauncher
                     ini.WriteValue("KEYBOARD", "KEY_SKILL1", "SDLK_LSHIFT 0 " + GetInputKeyName(ctrl, InputKey.y));
                     ini.WriteValue("KEYBOARD", "KEY_SKILL2", "SDLK_z 0 " + GetInputKeyName(ctrl, InputKey.x));
                     ini.WriteValue("KEYBOARD", "KEY_SKILL3", "SDLK_x 0 " + GetInputKeyName(ctrl, InputKey.pageup));
-                    ini.WriteValue("KEYBOARD", "KEY_SERVICE", "SDLK_9 0 " + GetInputKeyName(ctrl, InputKey.l3));
-                    ini.WriteValue("KEYBOARD", "KEY_TEST", "SDLK_0 0 " + GetInputKeyName(ctrl, InputKey.r3));
+
+                    // Service / Test on L3 / R3 with the common option, keys 9 / 0 kept
+                    bool testService = ArcadeTestService();
+                    ini.WriteValue("KEYBOARD", "KEY_SERVICE", "SDLK_9 0 " + (testService ? GetInputKeyName(ctrl, InputKey.l3) : "0"));
+                    ini.WriteValue("KEYBOARD", "KEY_TEST", "SDLK_0 0 " + (testService ? GetInputKeyName(ctrl, InputKey.r3) : "0"));
+
                     ini.WriteValue("KEYBOARD", "KEY_RESET", "SDLK_F3 0 0");
                     ini.WriteValue("KEYBOARD", "KEY_SCREENSHOT", "SDLK_F12 0 0");
                     ini.WriteValue("KEYBOARD", "KEY_QUIT", "SDLK_ESCAPE 0 0");

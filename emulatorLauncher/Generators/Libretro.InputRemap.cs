@@ -984,11 +984,19 @@ namespace EmulatorLauncher.Libretro
             if (buttonMap.Count == 0)
                 return false;
 
+            // ST-V (Beetle Saturn) : Test / Service on R3 / L3 follow the common option
+            bool noTestService = system == "segastv" && core == "mednafen_saturn" && !ArcadeTestService();
+
             for (int i = 1; i <= _playerCount; i++)
             {
                 foreach (var button in buttonMap)
                     inputremap["input_player" + i + "_" + button.Key] = button.Value;
-                
+
+                if (noTestService)
+                {
+                    inputremap["input_player" + i + "_btn_l3"] = "-1";
+                    inputremap["input_player" + i + "_btn_r3"] = "-1";
+                }
             }
             _gameRemapName = romName;
             SimpleLogger.Instance.Info("[CORE REMAP] Generated controller configuration based on inputmapping file.");

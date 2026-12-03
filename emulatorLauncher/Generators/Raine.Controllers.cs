@@ -101,9 +101,12 @@ namespace EmulatorLauncher
             {
                 ini.WriteValue(iniSection, "Def_Coin_A_joystick", button(InputKey.select, GC_BACK));
 
-                // Test opens the test menu : R3, never L3 which is pressed while playing with the stick
-                ini.WriteValue(iniSection, "Def_Service_joystick", button(InputKey.l3, GC_LEFTSTICK));
-                ini.WriteValue(iniSection, "Def_Test_joystick", button(InputKey.r3, GC_RIGHTSTICK));
+                // Test opens the test menu : R3, never L3 which is pressed while playing with the stick (common option)
+                if (ArcadeTestService())
+                {
+                    ini.WriteValue(iniSection, "Def_Service_joystick", button(InputKey.l3, GC_LEFTSTICK));
+                    ini.WriteValue(iniSection, "Def_Test_joystick", button(InputKey.r3, GC_RIGHTSTICK));
+                }
 
                 ini.WriteValue(iniSection, "Def_Flipper_1_Left_joystick", button(InputKey.pageup, GC_LEFTSHOULDER));
                 ini.WriteValue(iniSection, "Def_Flipper_1_Right_joystick", button(InputKey.pagedown, GC_RIGHTSHOULDER));

@@ -82,7 +82,7 @@ namespace EmulatorLauncher
 
             if (controller != null)
             {
-                if (ctrl.PlayerIndex == 1)
+                if (ctrl.PlayerIndex == 1 && ArcadeTestService())
                 {
                     // all section
                     ini.WriteValue("all", "test", GetDInputKeyName(ctrl, controller, InputKey.r3, joy));
@@ -163,7 +163,7 @@ namespace EmulatorLauncher
 
             else
             {
-                if (ctrl.PlayerIndex == 1)
+                if (ctrl.PlayerIndex == 1 && ArcadeTestService())
                 {
                     // all section
                     ini.WriteValue("all", "test", GetInputKeyName(ctrl, InputKey.r3, joy));

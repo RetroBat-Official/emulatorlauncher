@@ -129,6 +129,7 @@ namespace EmulatorLauncher
             var mapping = LoadYmlMapping(_game);
             var lines = new Dictionary<string, List<string>>();
             var wheel = GetWheelController();
+            bool testService = ArcadeTestService();
 
             // Brave Firefighters, Gaelco Football and Football Power have two players on one cabinet, the other games are linked cabinets
             int players = _section == "braveff" || _section == "gfootbal" || _section == "footbpow14" ? 2 : 1;
@@ -152,6 +153,10 @@ namespace EmulatorLauncher
                 {
                     foreach (string control in map.Value)
                     {
+                        // Test / Service on the controller follow the common option, keys 0 / 9 kept
+                        if (!testService && (control == "test" || control == "service"))
+                            continue;
+
                         string id = GetPlayerControl(control, player);
                         if (id == null)
                             continue;

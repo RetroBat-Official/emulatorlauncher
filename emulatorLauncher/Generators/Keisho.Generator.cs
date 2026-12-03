@@ -348,7 +348,7 @@ namespace EmulatorLauncher
                 }
             }
 
-            return AddOperatorButtons(mapping);
+            return ArcadeTestService() ? AddOperatorButtons(mapping) : mapping;
         }
 
         /// <summary>
