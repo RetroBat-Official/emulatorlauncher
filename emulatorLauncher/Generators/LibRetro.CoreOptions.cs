@@ -310,6 +310,7 @@ namespace EmulatorLauncher.Libretro
                 { "yabause", "Yabause" },
                 { "ymir", "Emir" },
                 { "zc255", "Zelda Classic 2.55 Prototype" },
+                { "zesarpcw", "ZEsarPCW" },
                 { "zcdi", "zcdi" },
             };
 
@@ -366,6 +367,7 @@ namespace EmulatorLauncher.Libretro
                 _isWidescreen = true;
 
             var coreSettings = ConfigFile.FromFile(Path.Combine(RetroarchPath, "retroarch-core-options.cfg"), new ConfigFileOptions() { CaseSensitive = true });
+            int previousOptionCount = coreSettings.Count();
             SimpleLogger.Instance.Info("[INFO] Configuring core options in retroarch-core-options file.");
 
             Configure4Do(retroarchConfig, coreSettings, system, core);
@@ -507,8 +509,10 @@ namespace EmulatorLauncher.Libretro
             ConfigureYmir(retroarchConfig, coreSettings, system, core);
             ConfigureZc255(retroarchConfig, coreSettings, system, core);
             ConfigureZcdi(retroarchConfig, coreSettings, system, core);
+            ConfigureZEsarPCW(coreSettings, core);
 
-            if (coreSettings.IsDirty)
+            // Inserting a new ConfigFile entry does not set IsDirty.
+            if (coreSettings.IsDirty || coreSettings.Count() != previousOptionCount)
                 coreSettings.Save(Path.Combine(RetroarchPath, "retroarch-core-options.cfg"), true);
 
             // Disable Bezel as default if a widescreen ratio is set. Can be manually set.
@@ -7160,6 +7164,29 @@ namespace EmulatorLauncher.Libretro
 
             // Cheat options (zc255_cheats_enabled, invulnerability, walls, R2 refills) are not bound:
             // they stay editable in RetroArch Quick Menu > Core Options and are kept between sessions
+        }
+
+        private void ConfigureZEsarPCW(ConfigFile coreSettings, string core)
+        {
+            if (core != "zesarpcw")
+                return;
+
+            BindFeature(coreSettings, "zesarpcw_model", "zesarpcw_model", "PCW8512 (512K)");
+            BindFeature(coreSettings, "zesarpcw_cpm_autolaunch", "zesarpcw_cpm_autolaunch", "enabled");
+            BindFeature(coreSettings, "zesarpcw_allow_videomode_change", "zesarpcw_allow_videomode_change", "enabled");
+            BindFeature(coreSettings, "zesarpcw_colour_mode", "zesarpcw_colour_mode", "[0] Monochrome (native) [720x256]");
+            BindFeature(coreSettings, "zesarpcw_phosphor", "zesarpcw_phosphor", "Green");
+            BindFeature(coreSettings, "zesarpcw_cga_palette", "zesarpcw_cga_palette", "Green/Red/Brown");
+            BindFeature(coreSettings, "zesarpcw_crop", "zesarpcw_crop", "disabled");
+            BindFeature(coreSettings, "zesarpcw_ay_chip", "zesarpcw_ay_chip", "enabled");
+            BindFeature(coreSettings, "zesarpcw_beeper", "zesarpcw_beeper", "enabled");
+            BindFeature(coreSettings, "zesarpcw_fdc_sound", "zesarpcw_fdc_sound", "disabled");
+            BindFeature(coreSettings, "zesarpcw_audio_rate", "zesarpcw_audio_rate", "15600 Hz (native)");
+            BindFeature(coreSettings, "zesarpcw_osk_button", "zesarpcw_osk_button", "Select");
+            BindFeature(coreSettings, "zesarpcw_osk_transparent", "zesarpcw_osk_transparent", "Solid - Full");
+            BindFeature(coreSettings, "zesarpcw_osk_layout", "zesarpcw_osk_layout", "UK");
+            BindFeature(coreSettings, "zesarpcw_osk_release", "zesarpcw_osk_release", "60 ms");
+            BindFeature(coreSettings, "zesarpcw_keyboard_mapping", "zesarpcw_keyboard_mapping", "Default");
         }
 
         private void ConfigureZcdi(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
