@@ -299,7 +299,7 @@ namespace EmulatorLauncher.Libretro
                         }
                     }
 
-                    if (xboxPositions)
+                    else if (xboxPositions)
                     {
                         inputremap["input_player" + i + "_btn_a"] = "0";
                         inputremap["input_player" + i + "_btn_b"] = "8";

@@ -311,13 +311,39 @@ namespace EmulatorLauncher
             }
             else if (system == "amiga" || system == "amigacd32")
             {
+                bool cd32 = system == "amigacd32";
+
                 // Amiga Forever applies its own controller settings
                 if (emulator == "amigaforever")
                     ret = "unknown";
-                else if (system == "amiga" && emulator == "amiberry")
-                    ret = "amiga_amiberry";
-                else if (system == "amiga" && emulator == "winuae")
-                    ret = "amiga_winuae";
+                else if (emulator == "amiberry" || emulator == "winuae")
+                {
+                    // CD32 pad on CD32, joystick elsewhere, unless forced ; no tattoo for the other modes or when the pad is not on the joystick port
+                    string modeOption = emulator + "_padmode";
+                    string mode = string.IsNullOrEmpty(Program.SystemConfig[modeOption]) ? (cd32 ? "cd32joy" : "djoy") : Program.SystemConfig[modeOption];
+                    string port2 = Program.SystemConfig["amiberry_port2"];
+
+                    if (emulator == "amiberry" && (port2 == "mouse" || port2 == "keyboard"))
+                        ret = "unknown";
+                    else if (mode == "cd32joy")
+                        ret = "amigacd32_" + emulator;
+                    else if (mode == "djoy")
+                        ret = "amiga_" + emulator;
+                    else
+                        ret = "unknown";
+                }
+                else if (core == "amiberry")
+                {
+                    // Joystick (769) or CD32 pad (513), the RetroPad (1) follows the system
+                    string device = string.IsNullOrEmpty(Program.SystemConfig["amiberry_controller1"]) ? (cd32 ? "513" : "769") : Program.SystemConfig["amiberry_controller1"];
+
+                    if (device == "513" || (cd32 && device == "1"))
+                        ret = "amigacd32_lr_amiberry";
+                    else if (device == "769" || device == "1")
+                        ret = "amiga_winuae"; // same layout as WinUAE : fire 1 south, fire 2 east, left stick
+                    else
+                        ret = "unknown";
+                }
             }
             else if (system == "arcade")
             {
