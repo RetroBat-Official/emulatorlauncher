@@ -1045,6 +1045,23 @@ namespace EmulatorLauncher
         }
         #endregion
 
+        #region arcade test / service
+        /// <summary>
+        /// Test on R3, Service on L3 for arcade games : common option, on by default.
+        /// The former emulator option is still read while the common one is not set.
+        /// </summary>
+        protected static bool ArcadeTestService(string legacyOption = null)
+        {
+            if (Program.SystemConfig.isOptSet("arcade_test_service"))
+                return Program.SystemConfig.getOptBoolean("arcade_test_service");
+
+            if (!string.IsNullOrEmpty(legacyOption) && Program.SystemConfig.isOptSet(legacyOption))
+                return Program.SystemConfig.getOptBoolean(legacyOption);
+
+            return true;
+        }
+        #endregion
+
         #region sdl3
         /// <summary>
         /// Mirror the SDL3 generation linked by the emulator when RetroBat enumerates SDL3 controllers
