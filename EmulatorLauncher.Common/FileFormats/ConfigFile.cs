@@ -110,7 +110,8 @@ namespace EmulatorLauncher.Common.FileFormats
                     ret[line] = EmptyLine;
             }
 
-
+            // Loading the file is not a change
+            ret.IsDirty = false;
             return ret;
         }
 
@@ -231,11 +232,15 @@ namespace EmulatorLauncher.Common.FileFormats
 
                     item = new ConfigItem() { Name = key, Value = value };
                     _data.Add(indexKey, item);
+                    IsDirty = true;
                     return;
                 }
 
                 if ((this.Options == null || !Options.KeepEmptyValues) && string.IsNullOrEmpty(value))
+                {
                     _data.Remove(indexKey);
+                    IsDirty = true;
+                }
                 else if (item.Value != value)
                 {
                     item.Value = value;
@@ -403,7 +408,10 @@ namespace EmulatorLauncher.Common.FileFormats
                     toRemove.Add(item.Key);
 
             foreach (var item in toRemove)
-                _data.Remove(item);            
+                _data.Remove(item);
+
+            if (toRemove.Count > 0)
+                IsDirty = true;
         }
 
         public void DisableAllPattern(string start, string end)
@@ -432,6 +440,9 @@ namespace EmulatorLauncher.Common.FileFormats
 
             foreach (var key in toRemove)
                 _data.Remove(key);
+
+            if (toRemove.Count > 0)
+                IsDirty = true;
         }
 
         public static string LocalPath
