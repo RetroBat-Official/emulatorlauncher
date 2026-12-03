@@ -299,7 +299,7 @@ namespace EmulatorLauncher.Libretro
                         }
                     }
 
-                    if (xboxPositions)
+                    else if (xboxPositions)
                     {
                         inputremap["input_player" + i + "_btn_a"] = "0";
                         inputremap["input_player" + i + "_btn_b"] = "8";
@@ -1258,7 +1258,8 @@ namespace EmulatorLauncher.Libretro
                     {
                         allPorts = ctrlinputElement.Elements("port").ToList();
 
-                        var uiPorts = allPorts.Where(p => (string)p.Attribute("type") != null && ((string)p.Attribute("type")).StartsWith("UI"));
+                        // UI ports (hotkeys) and SERVICE (test on key 0)
+                        var uiPorts = allPorts.Where(p => (string)p.Attribute("type") != null && (((string)p.Attribute("type")).StartsWith("UI") || (string)p.Attribute("type") == "SERVICE"));
 
                         if (uiPorts.Any())
                         {

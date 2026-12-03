@@ -852,11 +852,23 @@ namespace EmulatorLauncher.Libretro
             BindBoolFeature(coreSettings, "amiberry_input_log", "amiberry_input_log", "enabled", "disabled");
         }
 
-        // Engine profiles offered in ES (core option labels), "Auto" lets the core detect the engine
-        static readonly string[] anyborEngineProfiles = new string[] { "v3.0 3400", "v3.0 3741", "v3.0 3780", "v3.0 3783", "v3.0 3789", "v3.0 3793",
-            "v3.0 3797", "v3.0 3805", "v3.0 3814", "v3.0 3818", "v3.0 3822", "v3.0 3824", "v3.0 3829", "v3.0 3831", "v3.0 3837", "v3.0 3839", "v3.0 3842",
-            "v3.0 4086", "v3.0 4088-dev", "v3.0 4107", "v3.0 4111", "v3.0 4129", "v3.0 4153", "v3.0 4432", "v3.0 4453", "v3.0 6330", "v3.0 6391",
-            "v3.0 6391-mod", "v3.0 6392-dev", "v3.0 6412-dev", "v3.0 6510-dev", "v3.0 7086-dev", "v3.0 7123-dev", "v4.0 7142-alpha", "v4.0 7533", "v4.0 8023-dev" };
+        /// <summary>
+        /// Core profile for a "[XXXX]" build tag, read from system\tools\anybor_profiles.txt (profiles of the shipped core, one per line).
+        /// Exact build first, then its variants (-dev, -mod...). Null = Auto.
+        /// </summary>
+        private string GetAnyborProfile(string build)
+        {
+            string file = Path.Combine(AppConfig.GetFullPath("retrobat"), "system", "tools", "anybor_profiles.txt");
+            if (!File.Exists(file))
+                return null;
+
+            var matches = File.ReadAllLines(file)
+                .Select(line => line.Trim())
+                .Where(line => !line.StartsWith("#") && Regex.IsMatch(line, @"^v[\d.]+ " + build + @"(-|$)"))
+                .ToList();
+
+            return matches.FirstOrDefault(p => p.EndsWith(" " + build)) ?? matches.FirstOrDefault();
+        }
 
         // Core engine range options (anybor_engine_<range>), each one lists the profiles of its builds
         static readonly string[] anyborEngineRanges = new string[] { "3000_3499", "3500_3749", "3750_3999", "4000_4999", "5000_plus" };
@@ -886,7 +898,7 @@ namespace EmulatorLauncher.Libretro
                 if (tags.Count > 0)
                 {
                     string build = tags[tags.Count - 1].Groups[1].Value;
-                    string profile = anyborEngineProfiles.FirstOrDefault(p => p.Split(' ')[1].Split('-')[0] == build);
+                    string profile = GetAnyborProfile(build);
 
                     if (profile != null)
                     {
@@ -906,7 +918,25 @@ namespace EmulatorLauncher.Libretro
             foreach (string range in anyborEngineRanges)
                 coreSettings["anybor_engine_" + range] = range == engineRange ? engine : "None";
 
-            BindBoolFeature(coreSettings, "anybor_crt_tv", "anybor_crt_tv", "On", "Off");
+            // CRT fitting : Auto follows RetroBat CRT screen output, vertical when the screen is rotated
+            string switchRes = SystemConfig.GetValueOrDefault("retroarch.crt_switch_resolution", retroarchConfig["crt_switch_resolution"]);
+            bool crtOutput = !string.IsNullOrEmpty(switchRes) && switchRes != "0";
+            bool crtFraming = SystemConfig.isOptSet("anybor_crt_tv") && SystemConfig["anybor_crt_tv"] != "auto" ? SystemConfig.getOptBoolean("anybor_crt_tv") : crtOutput;
+            string orientation = SystemConfig.GetValueOrDefault("retroarch.screen_orientation", retroarchConfig["screen_orientation"]);
+            bool portrait = crtFraming && (orientation == "1" || orientation == "3");
+
+            coreSettings["anybor_crt_tv"] = crtFraming ? "On" : "Off";
+            BindFeature(coreSettings, "anybor_os_screen_orientation", "anybor_os_screen_orientation", portrait ? "Vertical" : "Horizontal", true);
+            BindFeature(coreSettings, "anybor_crt_oversize_canvas_width", "anybor_crt_oversize_canvas_width", "Keep Game Width");
+            BindFeature(coreSettings, "anybor_crt_oversize_canvas_height", "anybor_crt_oversize_canvas_height", "480px");
+            BindFeature(coreSettings, "anybor_image_rotation", "anybor_image_rotation", "None");
+            BindBoolFeatureOn(coreSettings, "anybor_content_overrides", "anybor_content_overrides", "On", "Off");
+
+            // Save states and log
+            BindFeature(coreSettings, "anybor_state_content", "anybor_state_content", "Smart");
+            BindBoolFeatureOn(coreSettings, "anybor_state_compression", "anybor_state_compression", "On", "Off");
+            BindBoolFeature(coreSettings, "anybor_gamelog", "anybor_gamelog", "On", "Off");
+
             BindBoolFeatureOn(coreSettings, "anybor_analog", "anybor_analog", "On", "Off");
             BindBoolFeatureOn(coreSettings, "anybor_macros", "anybor_macros", "On", "Off");
             BindBoolFeatureOn(coreSettings, "anybor_rumble", "anybor_rumble", "On", "Off");
@@ -2718,7 +2748,10 @@ namespace EmulatorLauncher.Libretro
             BindFeature(coreSettings, "reicast_broadcast", "reicast_broadcast", "NTSC");
             BindFeature(coreSettings, "reicast_internal_resolution", "internal_resolution", "640x480");
             BindBoolFeatureOn(coreSettings, "reicast_force_freeplay", "reicast_force_freeplay", "enabled", "disabled");
-            BindBoolFeature(coreSettings, "reicast_allow_service_buttons", "reicast_allow_service_buttons", "enabled", "disabled");
+
+            // NAOMI / Atomiswave Test / Service, L3 / R3 swapped in Libretro.Controllers
+            coreSettings["reicast_allow_service_buttons"] = system != "dreamcast" && ArcadeTestService("reicast_allow_service_buttons") ? "enabled" : "disabled";
+
             BindBoolFeature(coreSettings, "reicast_hle_bios", "reicast_hle_bios", "enabled", "disabled");
             BindFeature(coreSettings, "reicast_per_content_vmus", "reicast_per_content_vmus", "disabled");
             BindFeature(coreSettings, "reicast_language", "reicast_language", "English");
@@ -3667,7 +3700,7 @@ namespace EmulatorLauncher.Libretro
             if (system == "segastv")
             {
                 BindFeature(coreSettings, "kronos_stv_favorite_region", "kronos_stv_favorite_region", "EU");
-                BindBoolFeatureOn(coreSettings, "kronos_service_enabled", "kronos_service_enabled", "enabled", "disabled");
+                coreSettings["kronos_service_enabled"] = ArcadeTestService("kronos_service_enabled") ? "enabled" : "disabled";
             }
 
             // Controls
@@ -6346,7 +6379,7 @@ namespace EmulatorLauncher.Libretro
             BindBoolFeatureOn(coreSettings, "sm2_rom_crc_verification", "sm2_rom_crc_verification", "enabled", "disabled");
 
             // Controls
-            BindBoolFeatureOn(coreSettings, "sm2_controller_profile_type", "sm2_test_service", "test_service", "normal");
+            coreSettings["sm2_controller_profile_type"] = ArcadeTestService("sm2_test_service") ? "test_service" : "normal";
             BindBoolFeatureOn(coreSettings, "sm2_gamepad_rumble", "sm2_gamepad_rumble", "enabled", "disabled");
             BindFeature(coreSettings, "sm2_four_speed_shifter", "sm2_four_speed_shifter", "h_gate");
             BindFeature(coreSettings, "sm2_gun_stick_control", "sm2_gun_stick_control", "relative");
@@ -6595,8 +6628,8 @@ namespace EmulatorLauncher.Libretro
             if (coreSettings["supermodel_av_timing"] == "native" && coreSettings["supermodel_emulation_threading"] == "single")
                 coreSettings["supermodel_emulation_threading"] = "multi";
 
-            // Controls: Test / Service on L3 / R3 with the base RetroPad, without them with the RetroPad subclass (257)
-            string device = SystemConfig.isOptSet("supermodel_test_service") && !SystemConfig.getOptBoolean("supermodel_test_service") ? "257" : "1";
+            // Controls: Test / Service on R3 / L3 with the base RetroPad, without them with the RetroPad subclass (257)
+            string device = ArcadeTestService("supermodel_test_service") ? "1" : "257";
             retroarchConfig["input_libretro_device_p1"] = device;
             retroarchConfig["input_libretro_device_p2"] = device;
 

@@ -16,12 +16,10 @@ namespace EmulatorLauncher
     {
         private const string LauncherExe = "QuiverLauncher.exe";
         private const string LauncherProcessName = "QuiverLauncher";
-        private const string OldLauncherExe = "N64RecompLauncher.exe";
-
         private string _exename = LauncherProcessName;
+        private Generator _delegate;
         private bool _launcherMode = false;
         private bool _batFile = false;
-        private ExeLauncherGenerator _exeLauncher;
         protected override bool UseGenericScreenPlacement { get { return true; } }
 
 
@@ -35,17 +33,22 @@ namespace EmulatorLauncher
 
             if (!useLauncher)
             {
-                // .m3u, .game, .bat... : same handling as the windows system
-                if (!FileTools.IsExtension(rom, ".lnk"))
-                    return DelegateToExeLauncher(system, emulator, core, rom, playersControllers, resolution);
+                // Game installed by RecompLauncher
+                if (RecompRouter.GetRecompLauncherGameId(rom) != null)
+                    return DelegateTo(new RecompLauncherGenerator(), system, emulator, core, rom, playersControllers, resolution);
+
+                // .game, .bat... : same handling as the windows system
+                bool isM3u = FileTools.IsExtension(rom, ".m3u");
+                if (!FileTools.IsExtension(rom, ".lnk") && !isM3u)
+                    return DelegateTo(new ExeLauncherGenerator(), system, emulator, core, rom, playersControllers, resolution);
 
                 string gameExe;
                 string arguments;
                 var kind = ResolveShortcut(rom, hasQuiver ? path : null, out gameExe, out arguments);
 
-                // Port installed outside Quiver : keep the shortcut as is (target, arguments, working directory)
+                // Port installed outside Quiver : keep the shortcut as is (target, arguments, working directory), .m3u is replaced by its resolved target
                 if (kind == ShortcutKind.External || (kind == ShortcutKind.Unresolved && !hasQuiver))
-                    return DelegateToExeLauncher(system, emulator, core, rom, playersControllers, resolution);
+                    return DelegateTo(new ExeLauncherGenerator(), system, emulator, core, isM3u && gameExe != null ? gameExe : rom, playersControllers, resolution);
 
                 if (kind == ShortcutKind.Unresolved)
                 {
@@ -96,15 +99,15 @@ namespace EmulatorLauncher
             };
         }
 
-        private ProcessStartInfo DelegateToExeLauncher(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
+        private ProcessStartInfo DelegateTo(Generator generator, string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
         {
-            SimpleLogger.Instance.Info("[QuiverLauncher] Not a Quiver game, using ExeLauncher.");
+            SimpleLogger.Instance.Info("[QuiverLauncher] Not a Quiver game, using " + generator.GetType().Name + ".");
 
-            _exeLauncher = new ExeLauncherGenerator();
-            var psi = _exeLauncher.Generate(system, emulator, core, rom, playersControllers, resolution);
+            _delegate = generator;
+            var psi = _delegate.Generate(system, emulator, core, rom, playersControllers, resolution);
 
-            DependsOnDesktopResolution = _exeLauncher.DependsOnDesktopResolution;
-            UseEsPadToKey = _exeLauncher.UseEsPadToKey;
+            DependsOnDesktopResolution = _delegate.DependsOnDesktopResolution;
+            UseEsPadToKey = _delegate.UseEsPadToKey;
 
             return psi;
         }
@@ -187,8 +190,8 @@ namespace EmulatorLauncher
         #region process
         public override PadToKey SetupCustomPadToKeyMapping(PadToKey mapping)
         {
-            if (_exeLauncher != null)
-                return _exeLauncher.SetupCustomPadToKeyMapping(mapping);
+            if (_delegate != null)
+                return _delegate.SetupCustomPadToKeyMapping(mapping);
 
             if (string.IsNullOrEmpty(_exename))
                 return mapping;
@@ -216,11 +219,11 @@ namespace EmulatorLauncher
 
         public override int RunAndWait(ProcessStartInfo path)
         {
-            if (_exeLauncher != null)
+            if (_delegate != null)
             {
-                int exeRet = _exeLauncher.RunAndWait(path);
-                ExitCode = _exeLauncher.ExitCode;
-                return exeRet;
+                int delegateRet = _delegate.RunAndWait(path);
+                ExitCode = _delegate.ExitCode;
+                return delegateRet;
             }
 
             if (_launcherMode)
@@ -240,9 +243,9 @@ namespace EmulatorLauncher
 
         public override void Cleanup()
         {
-            if (_exeLauncher != null)
+            if (_delegate != null)
             {
-                _exeLauncher.Cleanup();
+                _delegate.Cleanup();
                 return;
             }
 
@@ -252,7 +255,7 @@ namespace EmulatorLauncher
                 KillLauncher();
         }
 
-        private static void WaitForProcessName(string name, int appearTimeoutMs)
+        internal static void WaitForProcessName(string name, int appearTimeoutMs)
         {
             int elapsed = 0;
             while (Process.GetProcessesByName(name).Length == 0 && elapsed < appearTimeoutMs)
@@ -299,29 +302,21 @@ namespace EmulatorLauncher
         #region library
         private enum ShortcutKind { Unresolved, Managed, External }
         /// <summary>
-        /// Resolves the game executable targeted by a shortcut.
-        /// Handles direct shortcuts created by Quiver, moved installations and old launcher shortcuts ("--run name").
+        /// Resolves the game executable targeted by a .lnk or .m3u file.
+        /// Handles direct shortcuts created by Quiver, moved installations and launcher shortcuts ("--run name").
         /// </summary>
         private static ShortcutKind ResolveShortcut(string shortcut, string launcherPath, out string exe, out string arguments)
         {
             exe = null;
             arguments = null;
 
-            string target = null;
-            try { target = FileTools.GetShortcutTargetwsh(shortcut); }
-            catch { }
-
-            if (string.IsNullOrEmpty(target))
-                target = FileTools.GetShortcutTarget(shortcut);
-
+            string shortcutArgs;
+            string target = RecompRouter.ResolveTarget(shortcut, out shortcutArgs);
             if (string.IsNullOrEmpty(target))
                 return ShortcutKind.Unresolved;
 
-            string shortcutArgs = FileTools.GetShortcutArgswsh(shortcut);
-            string targetName = Path.GetFileName(target);
-
-            // Shortcut to the launcher itself (Quiver or old N64RecompLauncher) : resolve game by name
-            if (targetName.Equals(LauncherExe, StringComparison.InvariantCultureIgnoreCase) || targetName.Equals(OldLauncherExe, StringComparison.InvariantCultureIgnoreCase))
+            // Shortcut to Quiver itself : resolve game by name
+            if (Path.GetFileName(target).Equals(LauncherExe, StringComparison.InvariantCultureIgnoreCase))
             {
                 if (string.IsNullOrEmpty(launcherPath))
                     return ShortcutKind.Unresolved;
@@ -341,8 +336,7 @@ namespace EmulatorLauncher
                 return exe != null ? ShortcutKind.Managed : ShortcutKind.Unresolved;
             }
 
-            if (!string.IsNullOrWhiteSpace(shortcutArgs))
-                arguments = shortcutArgs.Trim();
+            arguments = shortcutArgs;
 
             if (!string.IsNullOrEmpty(launcherPath))
             {
@@ -610,19 +604,23 @@ namespace EmulatorLauncher
 
         private static void CreateShortcut(QuiverApp app, string exe, string romPath)
         {
-            string shortcutPath = Path.Combine(romPath, FileTools.CleanupName(app.DisplayName) + ".lnk");
+            string name = FileTools.CleanupName(app.DisplayName);
+            string shortcutPath = Path.Combine(romPath, name + ".lnk");
 
-            // Keep existing valid shortcuts, replace the ones pointing to the old launcher or to a missing file
-            if (File.Exists(shortcutPath))
+            // New games : relative .m3u, the RetroBat folder can be moved
+            if (!File.Exists(shortcutPath))
             {
-                string existingTarget = null;
-                try { existingTarget = FileTools.GetShortcutTargetwsh(shortcutPath); }
-                catch { }
-
-                bool isOldLauncher = !string.IsNullOrEmpty(existingTarget) && Path.GetFileName(existingTarget).Equals(OldLauncherExe, StringComparison.InvariantCultureIgnoreCase);
-                if (!isOldLauncher && !string.IsNullOrEmpty(existingTarget) && File.Exists(existingTarget))
-                    return;
+                RecompRouter.WriteM3u(Path.Combine(romPath, name + ".m3u"), exe);
+                return;
             }
+
+            // Shortcut from an older scan : keep it if valid, otherwise repair it
+            string existingTarget = null;
+            try { existingTarget = FileTools.GetShortcutTargetwsh(shortcutPath); }
+            catch { }
+
+            if (!string.IsNullOrEmpty(existingTarget) && File.Exists(existingTarget))
+                return;
 
             dynamic shell = null;
             try

@@ -60,6 +60,10 @@ namespace EmulatorLauncher
 
             DisableEmulatorUpdateCheck(folder, Path.GetDirectoryName(path));
 
+            // RecompLauncher : portable mode and first start settings (no setup wizard)
+            if (folder.Equals("recomplauncher", StringComparison.InvariantCultureIgnoreCase))
+                RecompLauncherGenerator.SetupLauncher(Path.GetDirectoryName(path));
+
             var ret = new ProcessStartInfo()
             {
                 FileName = path,

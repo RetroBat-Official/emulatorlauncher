@@ -29,6 +29,7 @@ namespace EmulatorLauncher
             if (Program.SystemConfig.getOptBoolean("n64_recompscan"))
             {
                 QuiverLauncherGenerator.UpdateQuiverGames();
+                RecompLauncherGenerator.UpdateRecompLauncherGames();
             }
 
             if (Program.SystemConfig.getOptBoolean("exodosScan") && Program.SystemConfig.isOptSet("exodosPath") && !string.IsNullOrEmpty(Program.SystemConfig["exodosPath"]))

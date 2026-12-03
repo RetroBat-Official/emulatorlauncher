@@ -27,6 +27,9 @@ namespace EmulatorLauncher
         // Games keeping their learned control ranges ([players.<game>] keep_calibration)
         private static readonly string[] _calibrationGames = { "atvtrack", "smashdrv", "speedup", "rollext" };
 
+        // Games whose main view widens with the widescreen hack ("widescreen" in odin-games.json, not their versions)
+        private static readonly string[] _widescreenGames = { "airtrix", "braveff", "pharrier", "swracer", "sgnascar", "von4", "atvtrack", "gfootbal", "smashdrv", "radikalb", "footbpow14", "speedup", "surfplnt", "rollext" };
+
         public OdinGenerator()
         {
             DependsOnDesktopResolution = true;
@@ -52,7 +55,10 @@ namespace EmulatorLauncher
 
             bool fullscreen = ShouldRunFullscreen() && !SystemConfig.getOptBoolean("disable_fullscreen");
 
-            if (fullscreen && !SystemConfig.getOptBoolean("odin_emulator_bezels"))
+            // Widescreen hack : Odin draws no bezel around a widened game
+            bool widescreen = SystemConfig.isOptSet("odin_aspect") && SystemConfig["odin_aspect"] != "4:3" && _widescreenGames.Contains(_game);
+
+            if (fullscreen && !widescreen && !SystemConfig.getOptBoolean("odin_emulator_bezels"))
                 _bezelFileInfo = BezelFiles.GetBezelFiles(system, rom, resolution, emulator);
 
             SetupSettings(path, system, fullscreen);
@@ -126,10 +132,9 @@ namespace EmulatorLauncher
                 BindIniFeature(ini, "display", "vsync", "odin_vsync", "off");
                 BindIniFeature(ini, "display", "filter", "odin_crt", "none");
                 ini.WriteValue("display", "unthrottled", "off");
-
-                // Gaelco 3D : interlaced fields and polygon edges above 1x
                 BindIniFeature(ini, "display", "gaelco3d_fields", "odin_gaelco3d_fields", "board");
                 BindIniFeature(ini, "display", "gaelco3d_edges", "odin_gaelco3d_edges", "fine");
+                BindIniFeature(ini, "display", "aspect", "odin_aspect", "4:3");
 
                 SetupBezel(ini);
 

@@ -120,6 +120,7 @@ namespace EmulatorLauncher
             { new Installer("quiverlauncher", "quiverlauncher", "QuiverLauncher.exe") },
             { new Installer("raine") },
             { new Installer("raze", "raze", "raze.exe") },
+            { new Installer("recomplauncher", "recomplauncher", "RecompLauncher.exe") },
             { new Installer("redream") },
             { new Installer("rpcs3") },
             { new Installer("rtcw", "rtcw", "RealRTCW.x64.exe") },

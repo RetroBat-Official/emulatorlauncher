@@ -158,6 +158,7 @@ namespace EmulatorLauncher
             { "quiverlauncher", () => new QuiverLauncherGenerator() },
             { "raine", () => new RaineGenerator() },
             { "raze", () => new RazeGenerator() },
+            { "recomplauncher", () => new RecompLauncherGenerator() },
             { "redream", () => new RedreamGenerator() },
             { "retrobat", () => new RetrobatLauncherGenerator() },
             { "rpcs3", () => new Rpcs3Generator() },

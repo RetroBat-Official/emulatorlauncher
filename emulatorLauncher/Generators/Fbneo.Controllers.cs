@@ -363,9 +363,29 @@ namespace EmulatorLauncher
                 {
                     cfg["input  " + "\"" + button.Key + "\""] = GetDinputMapping(dinputCtrl, updatedValue ?? button.Value, joy, index);
                     continue;
-                }                
+                }
 
                 cfg["input  " + "\"P" + controller.PlayerIndex + " " + button.Key + "\""] = GetDinputMapping(dinputCtrl, updatedValue ?? button.Value, joy, index);
+            }
+
+            // Test on R3, service credit on L3, keyboard 0 / 9 when disabled (one code per input in FBNeo)
+            if (controller.PlayerIndex == 1)
+            {
+                bool testService = ArcadeTestService();
+                string test = testService ? GetDinputMapping(dinputCtrl, "rightstick", joy, index) : "switch 0x0B";
+                string service = testService ? GetDinputMapping(dinputCtrl, "leftstick", joy, index) : "switch 0x0A";
+
+                foreach (string name in testInputs)
+                {
+                    // Bosco "Service Mode" is a dip switch bit
+                    if (name == "Service Mode" && _romName.StartsWith("bosco"))
+                        continue;
+
+                    cfg["input  \"" + name + "\""] = test;
+                }
+
+                foreach (string name in serviceInputs)
+                    cfg["input  \"" + name + "\""] = service;
             }
         }
 
@@ -638,6 +658,10 @@ namespace EmulatorLauncher
 
         private readonly static List<string> p4strings = new List<string>()
         { "Coin 4", "Service 4", "Start 4" };
+
+        // FBNeo test switch (info "diag") and service credit names, unknown names are ignored by FBNeo
+        private readonly static List<string> testInputs = new List<string>() { "Service Mode", "Diagnostics", "Diagnostic", "Test", "Test SW", "S3 Test" };
+        private readonly static List<string> serviceInputs = new List<string>() { "Service", "Service 1" };
 
         private readonly static List<string> noPlayerRom = new List<string>()
         { "4in1", "800fath", "800fatha", "ad2083", "amidar", "amidar1", "amidaru", "amidaro", "amidarb", "amigo", "amidars", "anteater", "anteaterg", "anteateruk", "aracnis", "armorcar", "armorcar2", "asideral", "astrians", "atlantis", "atlantis2", "atlantisb", "azurian", 

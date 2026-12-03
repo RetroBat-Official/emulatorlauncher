@@ -14,7 +14,7 @@ namespace EmulatorLauncher
             "{systempath}\\resources\\inputmapping\\wheels\\linuxloader_wheels.yml"
         };
 
-        // linuxloader_wheels.yml controls written in [Common] (Test and Service only in test mode)
+        // linuxloader_wheels.yml controls written in [Common] (Test and Service with the common option)
         private static readonly Dictionary<string, string> _wheelCommonControls = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase)
         {
             { "Start", "P1_Start" }, { "Coin", "P1_Coin" }, { "Test", "Test" }, { "Service", "P1_Service" }
@@ -85,7 +85,7 @@ namespace EmulatorLauncher
 
             string joy = "JOY" + slot + "_";
             int[] axes = Wheel.GetSdlAxisIndexes(ctrl);
-            bool testService = SystemConfig.getOptBoolean("ll_testmode");
+            bool testService = ArcadeTestService();
 
             // Gas and brake on the same axis cannot be split by the loader
             string gas, brake;

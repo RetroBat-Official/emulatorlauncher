@@ -14,14 +14,14 @@ namespace EmulatorLauncher
         private class WheelControls
         {
             public string Steering, Gas, Brake, GearUp, GearDown, View, Start;
-            public bool GasIsButton, BrakeIsButton;
+            public bool GasIsButton, BrakeIsButton, Shifter;
         }
 
         // Games played with a wheel (parent sets, the versions share their controls)
         // Rolling Extreme : the brakes on the pedals and the paddles, as its sit-down cabinet
         private static readonly Dictionary<string, WheelControls> _wheelControls = new Dictionary<string, WheelControls>()
         {
-            { "sgnascar", new WheelControls { Steering = "steering_wheel", Gas = "gas_pedal", Brake = "brake_pedal", GearUp = "gear_up", GearDown = "gear_down", View = "view_change", Start = "start" } },
+            { "sgnascar", new WheelControls { Steering = "steering_wheel", Gas = "gas_pedal", Brake = "brake_pedal", GearUp = "gear_up", GearDown = "gear_down", View = "view_change", Start = "start", Shifter = true } },
             { "atvtrack", new WheelControls { Steering = "handlebar", Gas = "throttle", Brake = "right_brake", BrakeIsButton = true, GearUp = "right_brake", GearDown = "left_brake", Start = "start" } },
             { "smashdrv", new WheelControls { Steering = "wheel", Gas = "gas_pedal", Brake = "brake_pedal", Start = "horn" } },
             { "speedup", new WheelControls { Steering = "wheel", Gas = "gas_pedal", Brake = "brake_pedal", BrakeIsButton = true, GearUp = "gear_up", GearDown = "gear_down", View = "view", Start = "start" } },
@@ -158,6 +158,20 @@ namespace EmulatorLauncher
             // Sequential gears (paddles), the buttons of a separate gear stick ("Shifter_") are not read
             AddWheelInput(lines, controls.GearUp, ConvertWheelButton(GetWheelValue(buttons, "InputGearShiftUp")));
             AddWheelInput(lines, controls.GearDown, ConvertWheelButton(GetWheelValue(buttons, "InputGearShiftDown")));
+
+            // NASCAR H shifter (gear_n, gear_1 to gear_4) : gear stick plugged into the wheel, the gear is held while its button is
+            if (controls.Shifter && !SystemConfig.getOptBoolean("wheel_nogearstick"))
+            {
+                if (GetWheelValue(buttons, "DeportedShifter").Equals("true", StringComparison.InvariantCultureIgnoreCase))
+                    SimpleLogger.Instance.Info("[WHEELS] Separate gear stick not read by Odin (one joystick per player) : sequential gears only.");
+                else
+                {
+                    AddWheelInput(lines, "gear_n", ConvertWheelButton(GetWheelValue(buttons, "StickGearN")));
+                    for (int gear = 1; gear <= 4; gear++)
+                        AddWheelInput(lines, "gear_" + gear, ConvertWheelButton(GetWheelValue(buttons, "StickGear" + gear)));
+                }
+            }
+
             AddWheelInput(lines, controls.View, ConvertWheelButton(GetWheelValue(buttons, "InputViewChange")));
             AddWheelInput(lines, controls.Start, ConvertWheelButton(GetWheelValue(buttons, "Start")));
             AddWheelInput(lines, "coin1", ConvertWheelButton(GetWheelValue(buttons, "Coin")));
