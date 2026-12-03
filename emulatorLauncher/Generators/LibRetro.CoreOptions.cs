@@ -366,6 +366,7 @@ namespace EmulatorLauncher.Libretro
                 _isWidescreen = true;
 
             var coreSettings = ConfigFile.FromFile(Path.Combine(RetroarchPath, "retroarch-core-options.cfg"), new ConfigFileOptions() { CaseSensitive = true });
+            int previousOptionCount = coreSettings.Count();
             SimpleLogger.Instance.Info("[INFO] Configuring core options in retroarch-core-options file.");
 
             Configure4Do(retroarchConfig, coreSettings, system, core);
@@ -373,7 +374,7 @@ namespace EmulatorLauncher.Libretro
             Configurea5200(retroarchConfig, coreSettings, system, core);
             ConfigureamiArcadia(retroarchConfig, coreSettings, system, core);
             Configureamiberry(retroarchConfig, coreSettings, system, core);
-            ConfigureAnybor(retroarchConfig, coreSettings, system, core);
+            ConfigureAnybor(retroarchConfig, coreSettings, core);
             ConfigureApplewin(retroarchConfig, coreSettings, system, core);
             ConfigureAtari800(retroarchConfig, coreSettings, system, core);
             ConfigureAzahar(retroarchConfig, coreSettings, system, core);
@@ -508,7 +509,8 @@ namespace EmulatorLauncher.Libretro
             ConfigureZc255(retroarchConfig, coreSettings, system, core);
             ConfigureZcdi(retroarchConfig, coreSettings, system, core);
 
-            if (coreSettings.IsDirty)
+            // Inserting a new ConfigFile entry does not set IsDirty.
+            if (coreSettings.IsDirty || coreSettings.Count() != previousOptionCount)
                 coreSettings.Save(Path.Combine(RetroarchPath, "retroarch-core-options.cfg"), true);
 
             // Disable Bezel as default if a widescreen ratio is set. Can be manually set.
@@ -852,12 +854,6 @@ namespace EmulatorLauncher.Libretro
             BindBoolFeature(coreSettings, "amiberry_input_log", "amiberry_input_log", "enabled", "disabled");
         }
 
-        // Engine profiles offered in ES (core option labels), "Auto" lets the core detect the engine
-        static readonly string[] anyborEngineProfiles = new string[] { "v3.0 3400", "v3.0 3741", "v3.0 3780", "v3.0 3783", "v3.0 3789", "v3.0 3793",
-            "v3.0 3797", "v3.0 3805", "v3.0 3814", "v3.0 3818", "v3.0 3822", "v3.0 3824", "v3.0 3829", "v3.0 3831", "v3.0 3837", "v3.0 3839", "v3.0 3842",
-            "v3.0 4086", "v3.0 4088-dev", "v3.0 4107", "v3.0 4111", "v3.0 4129", "v3.0 4153", "v3.0 4432", "v3.0 4453", "v3.0 6330", "v3.0 6391",
-            "v3.0 6391-mod", "v3.0 6392-dev", "v3.0 6412-dev", "v3.0 6510-dev", "v3.0 7086-dev", "v3.0 7123-dev", "v4.0 7142-alpha", "v4.0 7533", "v4.0 8023-dev" };
-
         // Core engine range options (anybor_engine_<range>), each one lists the profiles of its builds
         static readonly string[] anyborEngineRanges = new string[] { "3000_3499", "3500_3749", "3750_3999", "4000_4999", "5000_plus" };
 
@@ -870,7 +866,7 @@ namespace EmulatorLauncher.Libretro
             return "5000_plus";
         }
 
-        private void ConfigureAnybor(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
+        private void ConfigureAnybor(ConfigFile retroarchConfig, ConfigFile coreSettings, string core)
         {
             if (core != "anybor")
                 return;
@@ -886,7 +882,17 @@ namespace EmulatorLauncher.Libretro
                 if (tags.Count > 0)
                 {
                     string build = tags[tags.Count - 1].Groups[1].Value;
-                    string profile = anyborEngineProfiles.FirstOrDefault(p => p.Split(' ')[1].Split('-')[0] == build);
+                    var profiles = Features.Emulators?
+                        .SelectMany(emulator => emulator.Cores ?? new Core[0])
+                        .FirstOrDefault(candidate => candidate.Name == "anybor")?
+                        .Features.FirstOrDefault(feature => feature.Value == "anybor_engine")?
+                        .Choice;
+                    string pattern = @"^v[\d.]+ " + build + @"\b";
+                    string profile = profiles?
+                        .Where(choice => Regex.IsMatch(choice.Value, pattern))
+                        .OrderBy(choice => !choice.Value.EndsWith(" " + build, StringComparison.Ordinal))
+                        .Select(choice => choice.Value)
+                        .FirstOrDefault();
 
                     if (profile != null)
                     {
@@ -906,7 +912,23 @@ namespace EmulatorLauncher.Libretro
             foreach (string range in anyborEngineRanges)
                 coreSettings["anybor_engine_" + range] = range == engineRange ? engine : "None";
 
-            BindBoolFeature(coreSettings, "anybor_crt_tv", "anybor_crt_tv", "On", "Off");
+            string switchRes = SystemConfig.GetValueOrDefault("retroarch.crt_switch_resolution", retroarchConfig["crt_switch_resolution"]);
+            bool crt = !string.IsNullOrEmpty(switchRes) && switchRes != "0";
+            string crtSetting = SystemConfig["anybor_crt_tv"];
+            bool crtFraming = string.IsNullOrEmpty(crtSetting) || crtSetting == "auto"
+                ? crt
+                : SystemConfig.getOptBoolean("anybor_crt_tv");
+            string orientation = SystemConfig.GetValueOrDefault("retroarch.screen_orientation", retroarchConfig["screen_orientation"]);
+            bool portrait = crtFraming && (orientation == "1" || orientation == "3");
+            coreSettings["anybor_crt_tv"] = crtFraming ? "On" : "Off";
+            BindFeature(coreSettings, "anybor_os_screen_orientation", "anybor_os_screen_orientation", portrait ? "Vertical" : "Horizontal", true);
+            BindFeature(coreSettings, "anybor_crt_oversize_canvas_width", "anybor_crt_oversize_canvas_width", "Keep Game Width");
+            BindFeature(coreSettings, "anybor_crt_oversize_canvas_height", "anybor_crt_oversize_canvas_height", "480px");
+            BindFeature(coreSettings, "anybor_image_rotation", "anybor_image_rotation", "None");
+            BindBoolFeatureOn(coreSettings, "anybor_content_overrides", "anybor_content_overrides", "On", "Off");
+            BindFeature(coreSettings, "anybor_state_content", "anybor_state_content", "Smart");
+            BindBoolFeatureOn(coreSettings, "anybor_state_compression", "anybor_state_compression", "On", "Off");
+            BindBoolFeature(coreSettings, "anybor_gamelog", "anybor_gamelog", "On", "Off");
             BindBoolFeatureOn(coreSettings, "anybor_analog", "anybor_analog", "On", "Off");
             BindBoolFeatureOn(coreSettings, "anybor_macros", "anybor_macros", "On", "Off");
             BindBoolFeatureOn(coreSettings, "anybor_rumble", "anybor_rumble", "On", "Off");
