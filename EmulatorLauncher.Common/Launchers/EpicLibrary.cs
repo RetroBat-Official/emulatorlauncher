@@ -20,7 +20,7 @@ namespace EmulatorLauncher.Common.Launchers
 
         public static string GetEpicGameExecutableName(Uri uri)
         {
-            if (GetMetadataPath() == null)
+            if (GetMetadataPath() == null && !IsNewLauncherInstalled)
                 throw new ApplicationException("There is a problem: Epic Launcher is not installed");
 
             // URL is apps/<AppName> or apps/<Namespace>:<CatalogItemId>:<AppName>
@@ -43,13 +43,48 @@ namespace EmulatorLauncher.Common.Launchers
                     .FirstOrDefault(m => shorturl.EndsWith(Regex.Replace(m.AppName, @"[^a-zA-Z0-9]", ""), StringComparison.OrdinalIgnoreCase));
             }
 
-            if (game == null)
-                throw new ApplicationException("There is a problem: The Game is not installed");
+            if (game != null)
+                return Path.GetFileNameWithoutExtension(game.LaunchExecutable);
 
-            return Path.GetFileNameWithoutExtension(game.LaunchExecutable);
+            // New launcher (Preview) : artifactId is the application name
+            if (IsNewLauncherInstalled && !string.IsNullOrEmpty(appName))
+            {
+                var installation = GetNewLauncherInstallations().FirstOrDefault(i => i.ArtifactId.Equals(appName, StringComparison.OrdinalIgnoreCase));
+                if (installation != null)
+                {
+                    // Unknown executable : the game process will be found by its window
+                    if (string.IsNullOrEmpty(installation.LaunchExecutable))
+                        return null;
+
+                    return Path.GetFileNameWithoutExtension(installation.LaunchExecutable);
+                }
+            }
+
+            throw new ApplicationException("There is a problem: The Game is not installed");
         }
 
         public static LauncherGameInfo[] GetInstalledGames()
+        {
+            var games = new List<LauncherGameInfo>();
+
+            // Legacy launcher first : the new launcher (Preview) uninstalls it, so if present it is the one in use
+            try { games.AddRange(GetLegacyInstalledGames()); }
+            catch (Exception ex) { SimpleLogger.Instance.Error("[EpicLibrary] Legacy launcher : " + ex.Message, ex); }
+
+            try
+            {
+                foreach (var game in GetNewLauncherInstalledGames())
+                {
+                    if (!games.Any(g => g.Id.Equals(game.Id, StringComparison.OrdinalIgnoreCase)))
+                        games.Add(game);
+                }
+            }
+            catch (Exception ex) { SimpleLogger.Instance.Error("[EpicLibrary] New launcher : " + ex.Message, ex); }
+
+            return games.ToArray();
+        }
+
+        static LauncherGameInfo[] GetLegacyInstalledGames()
         {
             if (!IsInstalled)
                 return new LauncherGameInfo[0];
@@ -60,10 +95,11 @@ namespace EmulatorLauncher.Common.Launchers
             if (appList == null || manifests == null)
                 return new LauncherGameInfo[0];
 
-            // Index manifests for O(1) lookup
+            // Index manifests for O(1) lookup (a leftover *.item file can duplicate an AppName)
             var manifestDict = manifests
                 .Where(m => !string.IsNullOrEmpty(m.AppName))
-                .ToDictionary(m => m.AppName, m => m);
+                .GroupBy(m => m.AppName)
+                .ToDictionary(g => g.Key, g => g.First());
 
             var games = new ConcurrentBag<LauncherGameInfo>();
 
@@ -150,7 +186,7 @@ namespace EmulatorLauncher.Common.Launchers
                 return new List<LauncherInstalled.InstalledApp>();
 
             var list = JsonSerializer.DeserializeString<LauncherInstalled>(File.ReadAllText(installListPath));
-            return list.InstallationList;
+            return list?.InstallationList ?? new List<LauncherInstalled.InstalledApp>();
         }
 
         static IEnumerable<EpicGame> GetInstalledManifests()
@@ -171,7 +207,130 @@ namespace EmulatorLauncher.Common.Launchers
             }
         }
 
-    }    
+        #region New Epic Games Launcher (2026)
+        // The new launcher replaces the *.item manifests by %LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl
+        // and removes the old manifests folder when it migrates the legacy launcher.
+
+        const string NewGameLaunchUrl = @"com.epicgames.launcher://apps/{0}%3A{1}%3A{2}?action=launch&silent=true";
+
+        static string NewLauncherDataPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2"); } }
+
+        static bool IsNewLauncherInstalled
+        {
+            get
+            {
+                string file = Path.Combine(NewLauncherDataPath, "installations.jsonl");
+                return File.Exists(file) || File.Exists(file + ".prev");
+            }
+        }
+
+        static List<EpicInstallation> GetNewLauncherInstallations()
+        {
+            string file = Path.Combine(NewLauncherDataPath, "installations.jsonl");
+            if (!File.Exists(file))
+                file += ".prev";
+
+            if (!File.Exists(file))
+                return new List<EpicInstallation>();
+
+            // The launcher may have the file open
+            string content;
+            using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var sr = new StreamReader(fs, Encoding.UTF8))
+                content = sr.ReadToEnd();
+
+            // Append-only log : the last record of an installation is its current state
+            var installations = new Dictionary<string, EpicInstallation>();
+
+            foreach (var line in content.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                EpicInstallation installation = null;
+
+                try { installation = JsonSerializer.DeserializeString<EpicInstallation>(line); }
+                catch { }
+
+                // First line is a header without installationId
+                if (installation != null && !string.IsNullOrEmpty(installation.InstallationId))
+                    installations[installation.InstallationId] = installation;
+            }
+
+            // Skip uninstalled games and DLCs
+            return installations.Values
+                .Where(i => !i.Deleted && string.IsNullOrEmpty(i.ParentInstallationId) && !string.IsNullOrEmpty(i.ArtifactId))
+                .ToList();
+        }
+
+        static List<LauncherGameInfo> GetNewLauncherInstalledGames()
+        {
+            var games = new List<LauncherGameInfo>();
+
+            var installations = GetNewLauncherInstallations();
+            if (installations.Count == 0)
+                return games;
+
+            // Game titles are only stored in the catalog cache
+            DynamicJson catalog = null;
+            string catalogFile = Path.Combine(NewLauncherDataPath, "cache", "prod", "catalog-cache.json");
+            if (File.Exists(catalogFile))
+            {
+                try { catalog = DynamicJson.Load(catalogFile).GetObject("items"); }
+                catch { }
+            }
+
+            foreach (var installation in installations)
+            {
+                try
+                {
+                    if (installation.ArtifactId.StartsWith("UE_"))
+                        continue;
+
+                    if (!string.IsNullOrEmpty(installation.Platform) && !installation.Platform.Equals("Windows", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (string.IsNullOrEmpty(installation.Dir) || !Directory.Exists(installation.Dir))
+                        continue;
+
+                    var installDir = Path.GetFullPath(installation.Dir);
+
+                    string exePath = null;
+                    if (!string.IsNullOrEmpty(installation.LaunchExecutable))
+                        exePath = Path.GetFullPath(Path.Combine(installDir, installation.LaunchExecutable));
+
+                    // Download running, paused or cancelled
+                    if (installation.Complete == false && (exePath == null || !File.Exists(exePath)))
+                        continue;
+
+                    var item = catalog?.GetObject(installation.ItemId ?? "")?.GetObject("item");
+
+                    // Skip Plugins
+                    if (item != null && item.GetArray("categories").OfType<DynamicJson>().Any(c => c["path"] == "plugins" || c["path"] == "plugins/engine"))
+                        continue;
+
+                    string title = item?["title"];
+
+                    games.Add(new LauncherGameInfo()
+                    {
+                        Id = installation.ArtifactId,
+                        Name = string.IsNullOrEmpty(title) ? Path.GetFileName(installDir.TrimEnd('\\', '/')) : title,
+                        LauncherUrl = string.IsNullOrEmpty(installation.Namespace) || string.IsNullOrEmpty(installation.ItemId) ?
+                            string.Format(GameLaunchUrl, installation.ArtifactId) :
+                            string.Format(NewGameLaunchUrl, installation.Namespace, installation.ItemId, installation.ArtifactId),
+                        InstallDirectory = installDir,
+                        ExecutableName = installation.LaunchExecutable,
+                        Launcher = GameLauncherType.Epic,
+                        IconPath = exePath != null && File.Exists(exePath) ? exePath : null
+                    });
+                }
+                catch
+                {
+                    // Ignore individual failures to keep the loop robust
+                }
+            }
+
+            return games;
+        }
+        #endregion
+    }
 }
 
 namespace EmulatorLauncher.Common.Launchers.Epic
@@ -228,5 +387,40 @@ namespace EmulatorLauncher.Common.Launchers.Epic
 
         [DataMember]
         public List<string> AppCategories { get; set; }
+    }
+
+    // One line of installations.jsonl (new Epic Games Launcher, 2026)
+    [DataContract]
+    public class EpicInstallation
+    {
+        [DataMember(Name = "installationId")]
+        public string InstallationId { get; set; }
+
+        [DataMember(Name = "deleted")]
+        public bool Deleted { get; set; }
+
+        [DataMember(Name = "complete")]
+        public bool? Complete { get; set; }
+
+        [DataMember(Name = "dir")]
+        public string Dir { get; set; }
+
+        [DataMember(Name = "platform")]
+        public string Platform { get; set; }
+
+        [DataMember(Name = "namespace")]
+        public string Namespace { get; set; }
+
+        [DataMember(Name = "itemId")]
+        public string ItemId { get; set; }
+
+        [DataMember(Name = "artifactId")]
+        public string ArtifactId { get; set; }
+
+        [DataMember(Name = "launchExecutable")]
+        public string LaunchExecutable { get; set; }
+
+        [DataMember(Name = "parentInstallationId")]
+        public string ParentInstallationId { get; set; }
     }
 }

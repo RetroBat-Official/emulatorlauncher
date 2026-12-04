@@ -1187,6 +1187,24 @@
     ]
   },
 
+  "cps2": {
+    "name": "CPS-2",
+    "biosFiles": [
+      {
+        "md5": "",
+        "file": "bios/qsound.zip",
+        "group": "qsound",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "roms/cps2/qsound.zip",
+        "group": "qsound",
+        "optional": true
+      }
+    ]
+  },
+
   "crvision": {
     "name": "Creativision",
     "biosFiles": [
