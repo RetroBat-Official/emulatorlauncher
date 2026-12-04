@@ -199,7 +199,7 @@ namespace EmulatorLauncher
                 AddUShootButton(inputs, player, "TRIGGER", gun, i, "MOUSE_LEFT_BUTTON", invert);
                 AddUShootButton(inputs, player, "RELOAD", gun, i, reload, invert);
 
-                foreach (var input in new[] { "GRENADE", "CHANGE WEAPON", "RAGE", "PEDAL" })
+                foreach (var input in new[] { "GRENADE", "CHANGE WEAPON", "RAGE", "PEDAL", "GUN BUTTON" })
                     AddUShootButton(inputs, player, input, gun, i, gunButton, invert);
 
                 AddUShootButton(inputs, player, "ACTION", gun, i, action, invert);
