@@ -375,7 +375,7 @@ namespace EmulatorLauncher
                         ini.WriteValue("GPU", "PGXPCulling", "true");
                         ini.WriteValue("GPU", "PGXPTextureCorrection", "true");
                         ini.WriteValue("GPU", "PGXPColorCorrection", "true");
-                        ini.WriteValue("GPU", "PGXPPreserveProjFP", "true");
+                        ini.WriteValue("GPU", "PGXPPreserveProjFP", "Enabled");
                     }
                     else
                     {
@@ -383,7 +383,7 @@ namespace EmulatorLauncher
                         ini.WriteValue("GPU", "PGXPCulling", "false");
                         ini.WriteValue("GPU", "PGXPTextureCorrection", "false");
                         ini.WriteValue("GPU", "PGXPColorCorrection", "false");
-                        ini.WriteValue("GPU", "PGXPPreserveProjFP", "false");
+                        ini.WriteValue("GPU", "PGXPPreserveProjFP", "Disabled");
                     }
 
                     if (SystemConfig.isOptSet("duck_msaa") && !string.IsNullOrEmpty(SystemConfig["duck_msaa"]))
@@ -407,7 +407,15 @@ namespace EmulatorLauncher
                     else if (Features.IsSupported("psx_region"))
                         ini.WriteValue("Console", "Region", "Auto");
 
-                    BindBoolIniFeature(ini, "Console", "Enable8MBRAM", "duckstation_ram", "true", "false");
+                    // Expanded memory: Enable8MBRAM was replaced by CPU/RAMSize (old ON = 8MB)
+                    string ramSize = "2MB";
+                    if (SystemConfig.isOptSet("duckstation_ramsize") && !string.IsNullOrEmpty(SystemConfig["duckstation_ramsize"]))
+                        ramSize = SystemConfig["duckstation_ramsize"];
+                    else if (SystemConfig.getOptBoolean("duckstation_ram"))
+                        ramSize = "8MB";
+
+                    ini.WriteValue("CPU", "RAMSize", ramSize);
+                    ini.Remove("Console", "Enable8MBRAM");
 
                     if (SystemConfig.isOptSet("ExecutionMode") && !string.IsNullOrEmpty(SystemConfig["ExecutionMode"]))
                         ini.WriteValue("CPU", "ExecutionMode", SystemConfig["ExecutionMode"]);

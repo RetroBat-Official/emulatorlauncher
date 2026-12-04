@@ -481,7 +481,7 @@ namespace EmulatorLauncher
                 BindBoolFeature(video, "Handle RSX Memory Tiling", "rpcs3_tiled_memory", "true", "false");
                 BindBoolFeature(video, "Emulate Special Depth Comparison", "rpcs3_depth_compare", "true", "false");
                 BindFeature(video, "Framebuffer Aliasing Heuristic Bias", "rpcs3_fb_aliasing", "Auto");
-                BindBoolFeature(video, "Vblank NTSC Fixup", "rpcs3_vblank_ntsc", "true", "false");
+                BindBoolFeatureOn(video, "Vblank NTSC Fixup", "rpcs3_vblank_ntsc", "true", "false");
 
                 // ZCULL Accuracy
                 if (SystemConfig.isOptSet("zcull_accuracy") && (SystemConfig["zcull_accuracy"] == "Approximate"))
@@ -509,7 +509,7 @@ namespace EmulatorLauncher
 
                 BindFeature(vulkan, "Exclusive Fullscreen Mode", "rpcs3_fullscreen_mode", "Automatic");
                 BindFeature(vulkan, "Asynchronous Queue Scheduler", "rpcs3_vk_scheduler", "Safe");
-                BindBoolFeatureOn(vulkan, "Use Re-BAR for GPU uploads", "rpcs3_rebar", "true", "false");
+                BindBoolFeature(vulkan, "Use Re-BAR for GPU uploads", "rpcs3_rebar", "true", "false");
 
                 // Handle Performance Overlay part of yml file
                 YmlContainer performance = video.GetOrCreateContainer("Performance Overlay");

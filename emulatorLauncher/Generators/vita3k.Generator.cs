@@ -208,7 +208,11 @@ namespace EmulatorLauncher
             BindBoolFeatureOn(yml, "shader-cache", "shader_cache", "true", "false");
             BindBoolFeatureOn(yml, "texture-cache", "texture_cache", "true", "false");
             BindFeature(yml, "high-accuracy", "vita3k_high_accuracy", "true");
-            BindBoolFeature(yml, "fps-hack", "vita3k_fpshack", "true", "false");
+
+            // Emulated vblank rate in Hz (replaces fps-hack, removed in Vita3K): 60 = console speed, 0 = screen refresh rate
+            BindFeature(yml, "vblank-rate", "vita3k_vblank_rate", "60");
+            yml.Remove("fps-hack");
+
             BindBoolFeature(yml, "show-compile-shaders", "vita3k_showShaderCompile", "true", "false");
 
             // Display: keys use underscores in Vita3K
