@@ -463,13 +463,16 @@ namespace EmulatorLauncher
 
         private void WriteJoystickHotkeys(IniFile ini, string prefix, Controller ctrl)
         {
-            // Operator panel on player 1 controller : R3 = test (operator menu), L3 = service credit
-            string r3 = GetInputKeyName(ctrl, InputKey.r3);
-            string l3 = GetInputKeyName(ctrl, InputKey.l3);
-            if (r3 != "None")
-                ini.AppendValue("ArcadeOperator", "Test", prefix + r3);
-            if (l3 != "None")
-                ini.AppendValue("ArcadeOperator", "Service", prefix + l3);
+            // Operator panel on player 1 controller : R3 = test (operator menu), L3 = service credit (common option)
+            if (ArcadeTestService())
+            {
+                string r3 = GetInputKeyName(ctrl, InputKey.r3);
+                string l3 = GetInputKeyName(ctrl, InputKey.l3);
+                if (r3 != "None")
+                    ini.AppendValue("ArcadeOperator", "Test", prefix + r3);
+                if (l3 != "None")
+                    ini.AppendValue("ArcadeOperator", "Service", prefix + l3);
+            }
 
             string hotKeyName = GetInputKeyName(ctrl, InputKey.hotkey);
             if (string.IsNullOrEmpty(hotKeyName) || hotKeyName == "None")

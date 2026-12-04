@@ -164,7 +164,9 @@ namespace EmulatorLauncher
                 ctrlIni.WriteValue(iniSection, "PUSH7", isXInput ? GetXInputCode(controller, InputKey.l2, index) : GetDInputCode(controller, InputKey.l2, sdlCtrl, index));
                 ctrlIni.WriteValue(iniSection, "PUSH8", isXInput ? GetXInputCode(controller, InputKey.r2, index) : GetDInputCode(controller, InputKey.r2, sdlCtrl, index));
 
-                ctrlIni.WriteValue(iniSection, "SERVICE", isXInput ? GetXInputCode(controller, InputKey.l3, index) : GetDInputCode(controller, InputKey.l3, sdlCtrl, index));
+                if (ArcadeTestService())
+                    ctrlIni.WriteValue(iniSection, "SERVICE", isXInput ? GetXInputCode(controller, InputKey.l3, index) : GetDInputCode(controller, InputKey.l3, sdlCtrl, index));
+
                 ctrlIni.WriteValue(iniSection, "START", isXInput ? GetXInputCode(controller, InputKey.start, index) : GetDInputCode(controller, InputKey.start, sdlCtrl, index));
                 ctrlIni.WriteValue(iniSection, "COIN", isXInput ? GetXInputCode(controller, InputKey.select, index) : GetDInputCode(controller, InputKey.select, sdlCtrl, index));
 
@@ -182,8 +184,8 @@ namespace EmulatorLauncher
                 ctrlIni.WriteValue(iniSection, "ANALOGLEFT2", isXInput ? GetXInputCode(controller, InputKey.joystick2left, index) : GetDInputCode(controller, InputKey.joystick2left, sdlCtrl, index));
                 ctrlIni.WriteValue(iniSection, "ANALOGRIGHT2", isXInput ? GetXInputCode(controller, InputKey.joystick2right, index) : GetDInputCode(controller, InputKey.joystick2right, sdlCtrl, index));
 
-                // Test / Service on player 1 R3 / L3 (one code per key, replaces the keyboard 0 / 9)
-                if (controller.PlayerIndex == 1)
+                // Test / Service on player 1 R3 / L3 (one code per key, replaces the keyboard 0 / 9), common option
+                if (controller.PlayerIndex == 1 && ArcadeTestService())
                 {
                     ctrlIni.WriteValue("GLOBAL0", "TEST", isXInput ? GetXInputCode(controller, InputKey.r3, index) : GetDInputCode(controller, InputKey.r3, sdlCtrl, index));
                     ctrlIni.WriteValue("GLOBAL0", "SERVICE", isXInput ? GetXInputCode(controller, InputKey.l3, index) : GetDInputCode(controller, InputKey.l3, sdlCtrl, index));
