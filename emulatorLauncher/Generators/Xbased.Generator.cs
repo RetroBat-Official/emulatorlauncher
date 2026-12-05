@@ -102,6 +102,7 @@ namespace EmulatorLauncher
             options.Add("fsrate=" + SystemConfig.GetValueOrDefault("xbased_fsrate", "desktop"));
 
             // Frame rate: original, up to 60 / 120 fps, or unlocked (held to the display's refresh rate)
+            // Not set: the game's own frame rate in xbased (Mods & patches) applies
             switch (SystemConfig["xbased_fps"])
             {
                 case "60":
@@ -113,7 +114,7 @@ namespace EmulatorLauncher
                     options.Add("uncap=1");
                     options.Add("fpscap=0");
                     break;
-                default:
+                case "original":
                     options.Add("uncap=0");
                     break;
             }
@@ -133,6 +134,11 @@ namespace EmulatorLauncher
             // Console settings
             options.Add("lang=" + GetXboxLanguage());
             options.Add("video=0x" + GetVideoFlags(widescreen).ToString("x"));
+
+            // Widescreen patterns of xbased's database for this game, added to the mods turned on in xbased
+            if (SystemConfig.getOptBoolean("xbased_widescreen_patch"))
+                options.Add("mod=widescreen-db");
+
             options.Add("avpack=" + SystemConfig.GetValueOrDefault("xbased_avpack", "hdtv"));
             options.Add("pal60=" + SystemConfig.GetValueOrDefault("xbased_pal60", "1"));
             options.Add("ram=" + SystemConfig.GetValueOrDefault("system_memory", "64"));
