@@ -103,8 +103,6 @@ namespace EmulatorLauncher
 
                 rom = folderResult.Rom;
                 path = folderResult.WorkingDirectory;
-                if (!_gameExeFile)
-                    _gameExeFile = folderResult.GameExeFile;
             }
 
             // At that point, return if rom file does not exist
@@ -1041,8 +1039,6 @@ namespace EmulatorLauncher
         {
             public string Rom;
             public string WorkingDirectory;
-            public string Arguments;
-            public bool GameExeFile;
         }
 
         private FolderResolutionResult HandleFolder(string folderPath, ref string arguments)

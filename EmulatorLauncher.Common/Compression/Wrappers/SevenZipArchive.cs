@@ -298,6 +298,7 @@ namespace EmulatorLauncher.Common.Compression.Wrappers
         public void Dispose() { }
     }
 
+    [Obsolete]
     public class SevenZipExeArchiveEntry : IArchiveEntry
     {
         internal SevenZipExeArchiveEntry(SevenZipExeArchive archive)

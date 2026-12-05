@@ -21,6 +21,9 @@ namespace EmulatorLauncher
         protected override bool UseGenericScreenPlacement { get { return true; } }
         private string _emulatorPath;
         private bool _sdl3 = false;
+
+        // Per-game configs (games\[id]\Config.json) disabled for the session, restored at exit
+        private readonly List<string> _customConfigFiles = new List<string>();
         private string _confPath;
         private JArray _savedGameDirs = new JArray();
 
@@ -68,7 +71,12 @@ namespace EmulatorLauncher
 
             string sdl3dll = Path.Combine(path, "SDL3.dll");
             if (File.Exists(sdl3dll))
+            {
                 _sdl3 = true;
+
+                // Ryujinx pairs the Joy-Cons itself: enumerate them separately, like Ryujinx does
+                Sdl3GameController.SetEnumerationHints(Sdl3GameController.Sdl3HintProfile.RetroBatSeparateJoyCons);
+            }
 
             string setupPath = Path.Combine(path, "portable");
 
@@ -85,6 +93,7 @@ namespace EmulatorLauncher
 
             SetupConfiguration(setupPath, path);
             ConfigureUpdatesAndDlc(setupPath, rom);
+            SetupCustomConfigs(setupPath);
 
             var commandArray = new List<string>();
 
@@ -278,6 +287,7 @@ namespace EmulatorLauncher
             BindBoolFeatureDefaultTrue(json, "enable_fs_integrity_checks", "enable_fs_integrity_checks");
             BindFeature(json, "audio_backend", "audio_backend", _sdl3 ? "SDL3" : "SDL2");
             BindFeature(json, "memory_manager_mode", "memory_manager_mode", "HostMappedUnsafe");
+            BindFeatureInt(json, "dram_size", "ryujinx_dram_size", 0);
             BindBoolFeatureDefaultFalse(json, "ignore_missing_services", "ignore_missing_services");
             BindFeature(json, "system_region", "system_region", "USA");
 
@@ -349,6 +359,9 @@ namespace EmulatorLauncher
             // Updates and DLC disabled for this launch
             RestoreDisabledContent();
 
+            // Per-game configs disabled for this launch
+            RestoreCustomConfigs();
+
             // Restore game directories size in case it was changed by the user
             if (!string.IsNullOrEmpty(_confPath) && File.Exists(_confPath))
             {
@@ -364,6 +377,64 @@ namespace EmulatorLauncher
                 // Copies near the emulator get the restored game directories
                 WriteConfigCopies(updatedJson);
             }
+        }
+
+        /// <summary>
+        /// Ryujinx per-game config (games\[id]\Config.json, saved in the Ryujinx interface) overrides the RetroBat settings, controllers included.
+        /// Disabled for the session (renamed) unless 'ryujinx_custom_config' is enabled, restored at exit.
+        /// A backup left by a crash is restored at the next launch with the updates and DLC backups.
+        /// </summary>
+        private void SetupCustomConfigs(string setupPath)
+        {
+            string gamesPath = Path.Combine(setupPath, "games");
+            if (SystemConfig.getOptBoolean("ryujinx_custom_config") || !Directory.Exists(gamesPath))
+                return;
+
+            foreach (string dir in Directory.GetDirectories(gamesPath))
+            {
+                string file = Path.Combine(dir, "Config.json");
+                if (!File.Exists(file))
+                    continue;
+
+                string backup = file + ".retrobat";
+
+                try
+                {
+                    if (File.Exists(backup))
+                        File.Delete(backup);
+
+                    File.Move(file, backup);
+                    _customConfigFiles.Add(file);
+                    SimpleLogger.Instance.Info("[Generator] Ryujinx per-game config disabled for this session: " + file);
+                }
+                catch (Exception ex)
+                {
+                    SimpleLogger.Instance.Warning("[WARNING] Unable to disable Ryujinx per-game config '" + file + "': " + ex.Message);
+                }
+            }
+        }
+
+        private void RestoreCustomConfigs()
+        {
+            foreach (string file in _customConfigFiles)
+            {
+                string backup = file + ".retrobat";
+
+                try
+                {
+                    // A per-game config saved in Ryujinx during the session is kept
+                    if (File.Exists(file))
+                        File.Delete(backup);
+                    else if (File.Exists(backup))
+                        File.Move(backup, file);
+                }
+                catch (Exception ex)
+                {
+                    SimpleLogger.Instance.Warning("[WARNING] Unable to restore Ryujinx per-game config '" + file + "': " + ex.Message);
+                }
+            }
+
+            _customConfigFiles.Clear();
         }
 
         // Keep the config files near the emulator in sync (manual launch), only when they already exist
