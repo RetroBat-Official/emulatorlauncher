@@ -18,7 +18,6 @@ namespace EmulatorLauncher.Libretro
         private static string _gameRemapName = null;
         private bool _noRemap = false;
         private static List<string> _cfgFilesToRestore = new List<string>();
-        private static string _inputRemapSave = null;
         private Dictionary<string, string> InputRemap = new Dictionary<string, string>();
 
         static readonly List<string> systemButtonInvert = new List<string>()

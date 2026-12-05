@@ -10,8 +10,6 @@ namespace EmulatorLauncher.Common.Joysticks
     #region n64
     public class N64Controller
     {
-        static readonly N64Controller[] N64Controllers;
-
         public string Emulator { get; private set; }
         public string Name { get; private set; }
         public string Guid { get; private set; }
@@ -110,7 +108,6 @@ namespace EmulatorLauncher.Common.Joysticks
     #region megadrive
     public class MegadriveController
     {
-        static readonly MegadriveController[] MegadriveControllers;
         public string Emulator { get; private set; }
         public string Name { get; private set; }
         public string Guid { get; private set; }
@@ -208,7 +205,6 @@ namespace EmulatorLauncher.Common.Joysticks
     #region gamecube
     public class GCController
     {
-        static readonly GCController[] GCControllers;
         public string Emulator { get; private set; }
         public string Name { get; private set; }
         public string Guid { get; private set; }
@@ -306,7 +302,6 @@ namespace EmulatorLauncher.Common.Joysticks
     #region arcadeSticks
     public class ArcadeStickController
     {
-        static readonly ArcadeStickController[] ArcadeStickControllers;
         public string Emulator { get; private set; }
         public string Name { get; private set; }
         public string Guid { get; private set; }
@@ -404,7 +399,6 @@ namespace EmulatorLauncher.Common.Joysticks
     #region userMapping
     public class UserController
     {
-        static readonly UserController[] UserControllers;
         public string Emulator { get; private set; }
         public string Name { get; private set; }
         public string Guid { get; private set; }

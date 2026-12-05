@@ -368,6 +368,8 @@ namespace EmulatorLauncher.Common.Joysticks
                 public XInputVibration Vibration;
             }
 
+            // Filled by native XInputGetCapabilitiesEx: all fields are required for the struct layout
+#pragma warning disable 0649
             struct XInputCapabilitiesEx
             {
                 public XInputCapabilities Capabilities;
@@ -378,6 +380,7 @@ namespace EmulatorLauncher.Common.Joysticks
                 public short unk1;
                 public UInt32 unk2;
             };
+#pragma warning restore 0649
 
             [UnmanagedFunctionPointer(CallingConvention.StdCall)]
             delegate int XInputGetCapabilities(int dwUserIndex, int dwFlags, out XInputCapabilities capabilitiesRef);

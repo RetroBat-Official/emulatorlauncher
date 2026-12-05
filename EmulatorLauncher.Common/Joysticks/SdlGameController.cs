@@ -493,7 +493,6 @@ namespace EmulatorLauncher.Common.Joysticks
         private static extern IntPtr SDL_GetGamepadMappingForID(int instance_id);
 
         private static List<Sdl3GameController> _controllers;
-        private static bool _standardHints = false;
         private static Sdl3HintProfile _hintProfile = Sdl3HintProfile.RetroBat;
         private static string _emulatorExe;
         private static Version _emulatorSdlVersion;
@@ -733,6 +732,13 @@ namespace EmulatorLauncher.Common.Joysticks
                         SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS3_SIXAXIS_DRIVER", "1");
                         break;
 
+                    case Sdl3HintProfile.RetroBatSeparateJoyCons:
+                        SDL_SetHint("SDL_JOYSTICK_HIDAPI", "1");
+                        SDL_SetHint("SDL_JOYSTICK_RAWINPUT", "1");
+                        SDL_SetHint("SDL_JOYSTICK_ENHANCED_REPORTS", "0");
+                        SDL_SetHint("SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS", "0");
+                        break;
+
                     case Sdl3HintProfile.Legacy:
                         SDL_SetHint("SDL_JOYSTICK_HIDAPI", "0");
                         SDL_SetHint("SDL_JOYSTICK_RAWINPUT", "0");
@@ -932,7 +938,7 @@ namespace EmulatorLauncher.Common.Joysticks
                 return emulatorSdlVersion < new Version(3, 4);
 
             // Unknown emulator version: historical behavior of each profile
-            return _hintProfile == Sdl3HintProfile.RetroBat || _hintProfile == Sdl3HintProfile.Legacy;
+            return _hintProfile == Sdl3HintProfile.RetroBat || _hintProfile == Sdl3HintProfile.RetroBatSeparateJoyCons || _hintProfile == Sdl3HintProfile.Legacy;
         }
 
         public enum Sdl3HintProfile
@@ -942,7 +948,8 @@ namespace EmulatorLauncher.Common.Joysticks
             Legacy,         // HIDAPI=0, RAWINPUT=0, ENHANCED_REPORTS=0, COMBINE_JOY_CONS=1
             OpenGoal,       // SDL3 default + HIDAPI PS3 SIXAXIS driver (OpenGOAL gk.exe)
             NoHidapi,       // HIDAPI=0, RAWINPUT=0, ENHANCED_REPORTS=1, COMBINE_JOY_CONS=1
-            Sdl3DefaultPs3  // SDL3 default + HIDAPI PS3 and PS3 SIXAXIS drivers (xbased)
+            Sdl3DefaultPs3, // SDL3 default + HIDAPI PS3 and PS3 SIXAXIS drivers (xbased)
+            RetroBatSeparateJoyCons // RetroBat with COMBINE_JOY_CONS=0 (Ryujinx pairs the Joy-Cons itself)
         }
     }
 }

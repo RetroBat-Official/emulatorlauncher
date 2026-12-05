@@ -21,6 +21,9 @@ namespace EmulatorLauncher
         private string _gamedirsIniPath;
         private string _gamedirsSize;
 
+        // Per-game configs (user\config\custom\*.ini) disabled for the session, restored at exit
+        private readonly List<string> _customConfigFiles = new List<string>();
+
         public override System.Diagnostics.ProcessStartInfo Generate(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
         {
             SimpleLogger.Instance.Info("[Generator] Getting " + emulator + " path and executable name.");
@@ -38,7 +41,9 @@ namespace EmulatorLauncher
 
             bool fullscreen = ShouldRunFullscreen();
 
+            SetupSdl3(exe);
             SetupConfigurationEden(path, rom, fullscreen);
+            SetupCustomConfigs(path);
 
             var commandArray = new List<string>();
 
@@ -122,15 +127,25 @@ namespace EmulatorLauncher
                 ini.WriteValue("UI", "pauseWhenInBackground\\default", SystemConfig.getOptBoolean("nopauseonlostfocus") ? "true" : "false");
                 ini.WriteValue("UI", "pauseWhenInBackground", SystemConfig.getOptBoolean("nopauseonlostfocus") ? "false" : "true");
 
+                // Controller applet: v0.2.1 reads disableControllerApplet, newer builds controller_applet_mode (2 = disabled)
                 if (SystemConfig.isOptSet("eden_controller_applet") && !SystemConfig.getOptBoolean("eden_controller_applet"))
                 {
                     ini.WriteValue("UI", "disableControllerApplet\\default", "true");
                     ini.WriteValue("UI", "disableControllerApplet", "false");
+
+                    // Keep "Real Hardware" (1), otherwise back to Eden default (0)
+                    if (ini.GetValue("LibraryApplet", "controller_applet_mode") != "1")
+                    {
+                        ini.WriteValue("LibraryApplet", "controller_applet_mode\\default", "true");
+                        ini.WriteValue("LibraryApplet", "controller_applet_mode", "0");
+                    }
                 }
                 else if (Features.IsSupported("eden_controller_applet"))
                 {
                     ini.WriteValue("UI", "disableControllerApplet\\default", "false");
                     ini.WriteValue("UI", "disableControllerApplet", "true");
+                    ini.WriteValue("LibraryApplet", "controller_applet_mode\\default", "false");
+                    ini.WriteValue("LibraryApplet", "controller_applet_mode", "2");
                 }
 
                 if (SystemConfig.isOptSet("eden_undock") && SystemConfig.getOptBoolean("eden_undock"))
@@ -216,6 +231,16 @@ namespace EmulatorLauncher
                 BindQtIniFeature(ini, "Renderer", "backend", "eden_backend", "1");
                 BindQtIniFeature(ini, "Renderer", "resolution_setup", "eden_resolution_setup", "3");
                 BindQtIniFeature(ini, "Renderer", "aspect_ratio", "eden_ratio", "0");
+                
+                // Values removed after v0.2.1 (anisotropy 32x/64x/none, extreme GPU accuracy) fall back to the closest one
+                if (SystemConfig["eden_anisotropy"] == "6" || SystemConfig["eden_anisotropy"] == "7")
+                    SystemConfig["eden_anisotropy"] = "5";
+                else if (SystemConfig["eden_anisotropy"] == "8")
+                    SystemConfig["eden_anisotropy"] = "1";
+
+                if (SystemConfig["eden_gpu_accuracy"] == "2")
+                    SystemConfig["eden_gpu_accuracy"] = "1";
+
                 BindQtIniFeature(ini, "Renderer", "max_anisotropy", "eden_anisotropy", "0");
                 BindQtIniFeature(ini, "Renderer", "use_vsync", "eden_use_vsync", "2");
                 BindQtIniFeature(ini, "Renderer", "anti_aliasing", "eden_anti_aliasing", "0");
@@ -353,9 +378,80 @@ namespace EmulatorLauncher
             return 0;
         }
 
+        /// <summary>
+        /// Eden per-game config (user\config\custom\[title id].ini) overrides the RetroBat settings, controllers included (input profiles).
+        /// Eden creates an empty one at each launch, so only files with real overrides are disabled for the session, unless 'eden_custom_config' is enabled.
+        /// </summary>
+        private void SetupCustomConfigs(string path)
+        {
+            string customPath = Path.Combine(path, "user", "config", "custom");
+            if (!Directory.Exists(customPath))
+                return;
+
+            // Backups left by a crash are restored first
+            foreach (string backup in Directory.GetFiles(customPath, "*.retrobat"))
+                RestoreCustomConfig(backup.Substring(0, backup.Length - ".retrobat".Length));
+
+            if (SystemConfig.getOptBoolean("eden_custom_config"))
+                return;
+
+            foreach (string file in Directory.GetFiles(customPath, "*.ini").Where(f => f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!HasCustomSettings(file))
+                    continue;
+
+                try
+                {
+                    File.Copy(file, file + ".retrobat", true);
+                    File.Delete(file);
+                    _customConfigFiles.Add(file);
+                    SimpleLogger.Instance.Info("[Generator] Eden per-game config disabled for this session: " + file);
+                }
+                catch (Exception ex)
+                {
+                    SimpleLogger.Instance.Warning("[WARNING] Unable to disable Eden per-game config '" + file + "': " + ex.Message);
+                }
+            }
+        }
+
+        // A setting not using the global value, or an input profile for a player
+        private static bool HasCustomSettings(string file)
+        {
+            try
+            {
+                return File.ReadLines(file).Any(l => l.Contains("use_global=false") || (l.Contains("_profile_name=") && !l.Trim().EndsWith("=")));
+            }
+            catch { return false; }
+        }
+
+        // The config recreated by Eden during the session is replaced by the user's one
+        private static void RestoreCustomConfig(string file)
+        {
+            string backup = file + ".retrobat";
+
+            try
+            {
+                if (File.Exists(backup))
+                {
+                    File.Copy(backup, file, true);
+                    File.Delete(backup);
+                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[WARNING] Unable to restore Eden per-game config '" + file + "': " + ex.Message);
+            }
+        }
+
         public override void Cleanup()
         {
             base.Cleanup();
+
+            // Per-game configs disabled for this launch
+            foreach (string file in _customConfigFiles)
+                RestoreCustomConfig(file);
+
+            _customConfigFiles.Clear();
 
             // Restore value for Paths\\gamedirs\\size
             // As it's faster to launch a Eden game when there's no folder set            

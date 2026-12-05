@@ -426,10 +426,7 @@ namespace EmulatorLauncher.Common
                     }
                 }
             }
-            catch (Exception ex)
-            {
-
-            }
+            catch { }
 
             return false;
         }

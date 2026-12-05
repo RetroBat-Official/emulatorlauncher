@@ -20,7 +20,6 @@ namespace EmulatorLauncher
     {
         private string _prefPath = "";
         private bool _fullscreen = true;
-        Process _vita3kProcess = null;
 
         // Game installed by Vita3K at launch (first launch of a package), used to display the installation progress
         private string _installName = null;

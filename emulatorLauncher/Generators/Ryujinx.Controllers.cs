@@ -39,8 +39,6 @@ namespace EmulatorLauncher
             Program.Controllers.ForEach(c => c.ResetSdlController());
         }
 
-        private SdlDllControllersMapping _sdlMapping;
-
         private void CreateControllerConfiguration(dynamic json)
         {
             if (Program.SystemConfig.isOptSet("disableautocontrollers") && Program.SystemConfig["disableautocontrollers"] == "1")
@@ -275,10 +273,15 @@ namespace EmulatorLauncher
                 stick_button = "RightStick",
             };
 
-            double deadzone = 0.1;
+            double deadzone = 0.15;
 
+            // Deadzone in % (0-50), older values were saved as a fraction (0-0.5)
             if (SystemConfig.isOptSet("ryujinx_deadzone") && !string.IsNullOrEmpty(SystemConfig["ryujinx_deadzone"]))
-                deadzone = double.Parse(SystemConfig["ryujinx_deadzone"], CultureInfo.InvariantCulture);
+            {
+                deadzone = SystemConfig["ryujinx_deadzone"].ToDouble();
+                if (deadzone > 1)
+                    deadzone /= 100;
+            }
 
             newInputConfig["deadzone_left"] = deadzone;
             newInputConfig["deadzone_right"] = deadzone;
@@ -465,16 +468,26 @@ namespace EmulatorLauncher
                 ryuGuidString = overrideGuid;
             }
 
+            // SDL3: Ryujinx numbers the gamepads sharing the same id in SDL3 enumeration order
+            if (_sdl3 && sdl3Controller != null && overrideGuid == null)
+            {
+                string sdl3Id = GetRyujinxSdl3Guid(sdl3Controller);
+                index = Sdl3GameController.GetControllers().Count(s => s.IsGamepad && s.EnumerationIndex < sdl3Controller.EnumerationIndex && GetRyujinxSdl3Guid(s) == sdl3Id);
+            }
+
             string padName = c.Name != null ? c.Name : null;
             if (c.Sdl3Controller != null && c.Sdl3Controller.Name != null)
                 padName = c.Sdl3Controller.Name;
             if (padName != null)
                 padName = padName + " (" + index + ")";
-            string joyName = joyconPair ? "* Nintendo Switch Joy-Con (L/R) (" + index + ")" : padName?? null;
+            string joyName = joyconPair ? "* Nintendo Switch Joy-Con (L/R) (" + index + ")" : padName ?? null;
+
+            // SDL3: a Joy-Con pair is identified by "<left Joy-Con id>_<right Joy-Con id>"
+            string joyconPairId = joyconPair && _sdl3 ? GetRyujinxJoyConPairId(c) : null;
 
             newInputConfig["version"] = 1;
             newInputConfig["backend"] = _sdl3 ? "GamepadSDL3" : "GamepadSDL2";
-            newInputConfig["id"] = joyconPair ? "JoyConPair" : (index + "-" + ryuGuidString).ToString();
+            newInputConfig["id"] = joyconPair ? (joyconPairId ?? "JoyConPair") : (index + "-" + ryuGuidString).ToString();
             newInputConfig["controller_type"] = playerType;
             newInputConfig["name"] = joyName;
             newInputConfig["player_index"] = handheld ? "Handheld" : "Player" + playerIndex;
@@ -501,6 +514,43 @@ namespace EmulatorLauncher
             //player_input_assignments.Add(Newtonsoft.Json.Linq.JObject.FromObject(newInputAssignment));
 
             SimpleLogger.Instance.Info("[INFO] Assigned controller " + c.DevicePath + " to player : " + c.PlayerIndex.ToString());
+        }
+
+        /// <summary>
+        /// Ryujinx id of a Joy-Con pair: the n-th pair of RetroBat uses the n-th left and right Joy-Cons in SDL3 order,
+        /// as Ryujinx pairs each Joy-Con with the first free opposite one.
+        /// </summary>
+        private string GetRyujinxJoyConPairId(Controller c)
+        {
+            var pairs = this.Controllers.Where(i => i.Config != null && !i.IsKeyboard && i.Config.DeviceName.Contains("Joy-Con") && i.Config.DeviceName.Contains("L/R")).OrderBy(i => i.DeviceIndex).ToList();
+            int pairIndex = pairs.IndexOf(c);
+
+            var pads = Sdl3GameController.GetControllers().Where(s => s.IsGamepad).OrderBy(s => s.EnumerationIndex).ToList();
+            var left = pads.Where(s => s.VendorId == 0x057E && s.ProductId == 0x2006).ToList();
+            var right = pads.Where(s => s.VendorId == 0x057E && s.ProductId == 0x2007).ToList();
+
+            if (pairIndex < 0 || pairIndex >= left.Count || pairIndex >= right.Count)
+            {
+                SimpleLogger.Instance.Warning("[WARNING] Joy-Con pair " + (pairIndex + 1) + " : left and right Joy-Cons not found in SDL3 devices.");
+                return null;
+            }
+
+            return GetRyujinxSdl3Id(left[pairIndex], pads) + "_" + GetRyujinxSdl3Id(right[pairIndex], pads);
+        }
+
+        // Ryujinx id of a SDL3 gamepad: rank among the same GUID + "-" + .NET GUID with the CRC cleared
+        private static string GetRyujinxSdl3Id(Sdl3GameController sdl3, List<Sdl3GameController> pads)
+        {
+            string sdl3Id = GetRyujinxSdl3Guid(sdl3);
+            int rank = pads.Count(s => s.EnumerationIndex < sdl3.EnumerationIndex && GetRyujinxSdl3Guid(s) == sdl3Id);
+            return rank + "-0000" + SdlJoystickGuidManager.FromSdlGuidString(sdl3.GuidString).ToString().Substring(4);
+        }
+
+        // Ryujinx clears the name CRC (bytes 2-3) of the SDL3 GUID
+        private static string GetRyujinxSdl3Guid(Sdl3GameController sdl3)
+        {
+            string guid = (sdl3.GuidString ?? "").ToLowerInvariant();
+            return guid.Length == 32 ? guid.Substring(0, 4) + "0000" + guid.Substring(8) : guid;
         }
 
         private static string GetInputKeyName(Controller c, InputKey key, string tech)
