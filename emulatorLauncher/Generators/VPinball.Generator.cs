@@ -920,6 +920,7 @@ namespace EmulatorLauncher
         {
             switch (SystemConfig["vp_rotatescreen"])
             {
+                case "0": return ScreenOrientation.Angle0;
                 case "90": return ScreenOrientation.Angle90;
                 case "180": return ScreenOrientation.Angle180;
                 case "270": return ScreenOrientation.Angle270;
