@@ -225,6 +225,8 @@ namespace EmulatorLauncher
             string[] sgbMSUExtensions = new string[] { ".gb", ".gbc" };
             string[] zc255Extensions = new string[] { ".qst" };
             string[] jaguarCDExtensions = new string[] { ".cue", ".cdi" };
+            string[] easyRpgExtensions = new string[] { ".ldb" };
+            string[] lutroExtensions = new string[] { ".lua", ".luac" };
             string[] extensions = new string[] { };
             bool tryMount = false;
             bool silent = false;
@@ -273,6 +275,18 @@ namespace EmulatorLauncher
                 extensions = jaguarCDExtensions;
                 tryMount = true;
             }
+            else if (core == "easyrpg")
+            {
+                // The core loads the folder of RPG_RT.ldb
+                extensions = easyRpgExtensions;
+                tryMount = true;
+            }
+            else if (core == "lutro")
+            {
+                // The core loads main.lua from the folder of the file it gets
+                extensions = lutroExtensions;
+            }
+
 
             else
                 return null;

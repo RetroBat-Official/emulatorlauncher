@@ -1829,6 +1829,8 @@ namespace EmulatorLauncher.Libretro
                 return;
 
             // Controls
+            BindBoolFeature(coreSettings, "dice_use_mouse_pointer_for_paddle_1", "dice_mouse_paddle", "enabled", "disabled");
+            BindBoolFeature(coreSettings, "dice_paddle_joystick_absolute", "dice_paddle_absolute", "enabled", "disabled");
         }
 
         private void ConfigureDesmume(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
