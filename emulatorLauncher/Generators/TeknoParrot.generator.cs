@@ -393,57 +393,33 @@ namespace EmulatorLauncher
             }
 
             // Manage fullscreen & display options
-            var windowed = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "Windowed");
-            if (windowed != null && SystemConfig.isOptSet("tp_fsmode"))
+            // AUTO (tp_fsmode not set) : left untouched, TeknoParrot default for a new profile, then the choice made in TeknoParrotUI
+            string fsMode = SystemConfig.isOptSet("tp_fsmode") && !string.IsNullOrEmpty(SystemConfig["tp_fsmode"]) ? SystemConfig["tp_fsmode"] : null;
+            if (fsMode != null)
             {
-                if (SystemConfig["tp_fsmode"] == "1" || SystemConfig["tp_fsmode"] == "2")
-                    windowed.FieldValue = "0";
-                else if (SystemConfig["tp_fsmode"] == "0")
-                    windowed.FieldValue = "1";
-            }
-            else if (windowed != null)
-            {
-                // Keep TeknoParrot default when the game profile ships windowed (some games only display in windowed mode, black screen in exclusive fullscreen)
-                var profileWindowed = profile.ConfigValues != null ? profile.ConfigValues.FirstOrDefault(c => c.FieldName == "Windowed") : null;
-                bool shippedWindowed = profileWindowed != null && profileWindowed.FieldValue == "1";
+                var windowed = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "Windowed");
+                if (windowed != null)
+                    windowed.FieldValue = fsMode == "0" ? "1" : "0";
 
-                if (fullscreen && !shippedWindowed)
-                    windowed.FieldValue = "0";
-                else
-                    windowed.FieldValue = "1";
-            }
+                var borderLess = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "Borderless Fullscreen");
+                if (borderLess != null)
+                    borderLess.FieldValue = fsMode == "1" ? "1" : "0";
 
-            var borderLess = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "Borderless Fullscreen");
-            if (borderLess != null)
-            {
-                if (SystemConfig.isOptSet("tp_fsmode") && (SystemConfig["tp_fsmode"] == "0" || SystemConfig["tp_fsmode"] == "2"))
-                    borderLess.FieldValue = "0";
-                else
-                    borderLess.FieldValue = "1";
-            }
+                var displaymode = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "DisplayMode");
+                if (displaymode != null && displaymode.FieldOptions != null)
+                {
+                    string targetMode;
+                    if (fsMode == "0")
+                        targetMode = "Windowed";
+                    else if (fsMode == "2")
+                        targetMode = "Fullscreen";
+                    else
+                        // Borderless when the game offers it (most compatible on Windows), exclusive fullscreen otherwise
+                        targetMode = displaymode.FieldOptions.Contains("Fullscreen Windowed") ? "Fullscreen Windowed" : "Fullscreen";
 
-            var displaymode = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "DisplayMode");
-            if (displaymode != null && displaymode.FieldOptions != null)
-            {
-                string fsMode = SystemConfig.isOptSet("tp_fsmode") ? SystemConfig["tp_fsmode"] : null;
-                string targetMode;
-
-                // Keep TeknoParrot default when the game profile ships windowed (some games do not display in fullscreen)
-                var profileDisplayMode = profile.ConfigValues != null ? profile.ConfigValues.FirstOrDefault(c => c.FieldName == "DisplayMode") : null;
-                bool shippedWindowedMode = profileDisplayMode != null && profileDisplayMode.FieldValue == "Windowed";
-
-                if (fsMode == "0")
-                    targetMode = "Windowed";
-                else if (fsMode == "2")
-                    targetMode = "Fullscreen";
-                else if (fsMode == "1" || (fullscreen && !shippedWindowedMode))
-                    // Borderless when the game offers it (most compatible on Windows), exclusive fullscreen otherwise
-                    targetMode = displaymode.FieldOptions.Contains("Fullscreen Windowed") ? "Fullscreen Windowed" : "Fullscreen";
-                else
-                    targetMode = "Windowed";
-
-                if (displaymode.FieldOptions.Contains(targetMode))
-                    displaymode.FieldValue = targetMode;
+                    if (displaymode.FieldOptions.Contains(targetMode))
+                        displaymode.FieldValue = targetMode;
+                }
             }
 
             var customResolution = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "CustomResolution");
