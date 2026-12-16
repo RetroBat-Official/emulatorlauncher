@@ -24,6 +24,7 @@ namespace EmulatorLauncher
         private string _quiver4DataFolder;
         private List<string> _gameExeNames = new List<string>();
         protected override bool UseGenericScreenPlacement { get { return true; } }
+        public bool ForceLauncher { get; set; }
 
 
         public override ProcessStartInfo Generate(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
@@ -33,11 +34,16 @@ namespace EmulatorLauncher
             bool hasQuiver = launcherExe != null && File.Exists(launcherExe);
             bool isQuiver4 = hasQuiver && IsQuiver4(path);
 
-            bool useLauncher = hasQuiver && SystemConfig.getOptBoolean("quiver_useLauncher");
+            bool runLauncher = ForceLauncher || SystemConfig.getOptBoolean("quiver_useLauncher");
+
+            // RUN LAUNCHER on a RecompLauncher game (AUTO) : open RecompLauncher, not Quiver
+            if (runLauncher && !ForceLauncher && RecompRouter.GetRecompLauncherGameId(rom) != null)
+                return DelegateTo(new RecompLauncherGenerator() { ForceLauncher = true }, system, emulator, core, rom, playersControllers, resolution);
+
+            bool useLauncher = hasQuiver && runLauncher;
 
             if (!useLauncher)
             {
-                // Game installed by RecompLauncher
                 if (RecompRouter.GetRecompLauncherGameId(rom) != null)
                     return DelegateTo(new RecompLauncherGenerator(), system, emulator, core, rom, playersControllers, resolution);
 
@@ -46,7 +52,6 @@ namespace EmulatorLauncher
                 if (!FileTools.IsExtension(rom, ".lnk") && !isM3u)
                     return DelegateTo(new ExeLauncherGenerator(), system, emulator, core, rom, playersControllers, resolution);
 
-                // Quiver Launcher 4 shortcut ("--launch <app id>") : the game is started by Quiver itself
                 if (isQuiver4)
                 {
                     var launchPsi = GenerateQuiver4Game(rom, path, launcherExe);
@@ -58,7 +63,7 @@ namespace EmulatorLauncher
                 string arguments;
                 var kind = ResolveShortcut(rom, hasQuiver ? path : null, out gameExe, out arguments);
 
-                // Port installed outside Quiver : keep the shortcut as is (target, arguments, working directory), .m3u is replaced by its resolved target
+                // Port installed outside Quiver : keep the shortcut as is
                 if (kind == ShortcutKind.External || (kind == ShortcutKind.Unresolved && !hasQuiver))
                     return DelegateTo(new ExeLauncherGenerator(), system, emulator, core, isM3u && gameExe != null ? gameExe : rom, playersControllers, resolution);
 
@@ -143,7 +148,6 @@ namespace EmulatorLauncher
 
         /// <summary>
         /// Quiver Launcher 4 : "QuiverLauncher.exe --launch <app id>" prepares the game (own copy, port config, saves), starts it and waits for it.
-        /// Returns null if the shortcut is not a Quiver 4 one.
         /// </summary>
         private ProcessStartInfo GenerateQuiver4Game(string rom, string launcherPath, string launcherExe)
         {
@@ -199,7 +203,7 @@ namespace EmulatorLauncher
             jsonObj["EnableGamepadInput"] = true;
             jsonObj["FirstStartup"] = false;
 
-            // Closing the window must end the process, otherwise RetroBat keeps waiting for a launcher hidden in the tray
+            // Closing the window must end the process
             jsonObj["CloseToTray"] = false;
 
             var asked = jsonObj["UsageDataAsked"];
@@ -221,7 +225,7 @@ namespace EmulatorLauncher
                 catch (Exception ex) { SimpleLogger.Instance.Warning("[QuiverLauncher] Unable to create portable.txt: " + ex.Message); }
             }
 
-            // Only touch graphics.json for recomp runtime games (or if it already exists), missing keys fall back to runtime defaults
+            // Only touch graphics.json for recomp runtime games (or if it already exists)
             string graphicsConf = Path.Combine(gameFolder, "graphics.json");
             bool isRecomp = Path.GetFileNameWithoutExtension(gameExe).IndexOf("recomp", StringComparison.InvariantCultureIgnoreCase) >= 0;
 
@@ -399,11 +403,24 @@ namespace EmulatorLauncher
         #endregion
 
         #region library
+
+        public static bool IsQuiverGame(string rom)
+        {
+            string path = Program.AppConfig.GetFullPath("quiverlauncher");
+            if (string.IsNullOrEmpty(path) || !File.Exists(Path.Combine(path, LauncherExe)))
+                return false;
+
+            string arguments;
+            string target = RecompRouter.ResolveTarget(rom, out arguments);
+            if (!string.IsNullOrEmpty(target) && Path.GetFileName(target).Equals(LauncherExe, StringComparison.InvariantCultureIgnoreCase))
+                return true;
+
+            string exe;
+            return ResolveShortcut(rom, path, out exe, out arguments) == ShortcutKind.Managed;
+        }
+
         private enum ShortcutKind { Unresolved, Managed, External }
-        /// <summary>
-        /// Resolves the game executable targeted by a .lnk or .m3u file.
-        /// Handles direct shortcuts created by Quiver, moved installations and launcher shortcuts ("--run name").
-        /// </summary>
+
         private static ShortcutKind ResolveShortcut(string shortcut, string launcherPath, out string exe, out string arguments)
         {
             exe = null;
@@ -469,9 +486,6 @@ namespace EmulatorLauncher
             return ShortcutKind.Unresolved;
         }
 
-        /// <summary>
-        /// True if the file is inside the Quiver apps folder or inside the custom install folder of a Quiver app.
-        /// </summary>
         private static bool IsManagedPath(string file, string launcherPath, string appsFolder)
         {
             var folders = new List<string>() { appsFolder };
@@ -513,9 +527,6 @@ namespace EmulatorLauncher
             return null;
         }
 
-        /// <summary>
-        /// Finds the longest trailing part of an absolute path that exists under the given folder.
-        /// </summary>
         private static string RebaseOnFolder(string file, string folder)
         {
             if (string.IsNullOrEmpty(file) || string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
@@ -781,7 +792,6 @@ namespace EmulatorLauncher
         #endregion
 
         #region Quiver Launcher 4
-        // Quiver Launcher 4 (Tauri rewrite, 12/2026) : data in <exe>\data with portable.txt, games started with "--launch <app id>"
         private const string LaunchArgument = "--launch";
 
         internal static bool IsQuiver4(string launcherPath)
@@ -789,7 +799,6 @@ namespace EmulatorLauncher
             if (string.IsNullOrEmpty(launcherPath))
                 return false;
 
-            // Portable zip of Quiver 4 (Quiver 3 had no portable.txt beside the launcher)
             if (File.Exists(Path.Combine(launcherPath, "portable.txt")))
                 return true;
 
@@ -823,7 +832,6 @@ namespace EmulatorLauncher
             return match.Success ? match.Groups[1].Value.Trim('"') : null;
         }
 
-        /// <param name="consoles">Quiver console ids of the game started, null for all (launcher mode)</param>
         private static void SetupQuiver4Launcher(string launcherPath, bool fullscreen, IEnumerable<string> consoles)
         {
             string dataFolder = GetQuiver4DataFolder(launcherPath);
@@ -934,7 +942,6 @@ namespace EmulatorLauncher
                     if (!HasGames(folder))
                         continue;
 
-                    // Already there, possibly through a symbolic link (roms folder linked elsewhere)
                     if (list.Any(f => SameFolder((string)f, folder)))
                         continue;
 
@@ -974,9 +981,6 @@ namespace EmulatorLauncher
             catch { return false; }
         }
 
-        /// <summary>
-        /// Last reason given by Quiver 4 for a game it did not start (data\quiver.log, "shortcut: <app id>: ...").
-        /// </summary>
         private static string GetQuiver4LaunchError(string dataFolder, string appId)
         {
             string logFile = Path.Combine(dataFolder ?? "", "quiver.log");
@@ -1020,6 +1024,7 @@ namespace EmulatorLauncher
                 try { Directory.CreateDirectory(romPath); } catch { return; }
 
             string launcherExe = Path.Combine(launcherPath, LauncherExe);
+            var gamelist = new RecompGamelist(romPath);
 
             foreach (var id in ids)
             {
@@ -1029,11 +1034,16 @@ namespace EmulatorLauncher
 
                 string name = library.GetName(id);
                 SimpleLogger.Instance.Info("[QuiverLauncher] Found: " + name);
-                CreateQuiver4Shortcut(id, name, launcherExe, romPath);
+
+                string romFile = CreateQuiver4Shortcut(id, name, launcherExe, romPath);
+                if (romFile != null && !gamelist.IsComplete(romFile))
+                    gamelist.Update(romFile, library.GetGameInfo(id, name));
             }
+
+            gamelist.Save();
         }
 
-        private static void CreateQuiver4Shortcut(string appId, string displayName, string launcherExe, string romPath)
+        private static string CreateQuiver4Shortcut(string appId, string displayName, string launcherExe, string romPath)
         {
             string name = FileTools.CleanupName(displayName);
             string shortcutPath = Path.Combine(romPath, name + ".lnk");
@@ -1050,10 +1060,10 @@ namespace EmulatorLauncher
                 if (Path.GetFileName(target).Equals(LauncherExe, StringComparison.InvariantCultureIgnoreCase))
                 {
                     if (string.Equals(GetLaunchArgument(args), appId, StringComparison.InvariantCultureIgnoreCase))
-                        return;
+                        return existing;
                 }
                 else if (File.Exists(target))
-                    return;
+                    return existing;
             }
 
             // Broken .m3u replaced by the Quiver 4 shortcut
@@ -1078,11 +1088,10 @@ namespace EmulatorLauncher
                 if (shell != null)
                     System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
             }
+
+            return File.Exists(shortcutPath) ? shortcutPath : null;
         }
 
-        /// <summary>
-        /// Quiver 4 library : data\library.json (games), data\installs.json (installations), data\catalog.json (names).
-        /// </summary>
         private class Quiver4Library
         {
             public string DataFolder { get; private set; }
@@ -1156,6 +1165,45 @@ namespace EmulatorLauncher
                 return names.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? id;
             }
 
+            public RecompGamelist.GameInfo GetGameInfo(string id, string name)
+            {
+                var item = _library.OfType<JObject>().FirstOrDefault(i => (string)i["id"] == id);
+
+                var info = new RecompGamelist.GameInfo()
+                {
+                    Name = RecompGamelist.GetDisplayName(null, name, "Quiver"),
+                    Cover = GetArtUrl(item == null ? null : (string)item.SelectToken("overrides.cover"))
+                };
+
+                var entry = _catalog[id] as JObject;
+                if (entry == null)
+                    return info;
+
+                info.Desc = (string)entry["description"];
+
+                var games = entry["games"] as JArray;
+                if (games != null)
+                    info.Family = games.OfType<JObject>().Select(g => (string)g["title"]).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+
+                info.Name = RecompGamelist.GetDisplayName(info.Family, name, "Quiver");
+
+                info.Cover = info.Cover ?? GetArtUrl((string)entry.SelectToken("libraryArt.capsule"));
+                info.Hero = GetArtUrl((string)entry.SelectToken("libraryArt.hero")) ?? GetArtUrl((string)entry.SelectToken("libraryArt.header"));
+                info.Logo = GetArtUrl((string)entry.SelectToken("libraryArt.logo"));
+                return info;
+            }
+
+            private static string GetArtUrl(string url)
+            {
+                if (string.IsNullOrWhiteSpace(url))
+                    return null;
+
+                if (url.StartsWith("http://", StringComparison.InvariantCultureIgnoreCase) || url.StartsWith("https://", StringComparison.InvariantCultureIgnoreCase))
+                    return url;
+
+                return url.StartsWith("/") ? "https://quiverlauncher.com" + url : null;
+            }
+
             public IEnumerable<string> GetManagedFolders()
             {
                 var ret = new List<string>() { AppsFolder };
@@ -1180,9 +1228,6 @@ namespace EmulatorLauncher
                 return string.IsNullOrWhiteSpace(folder) ? null : Path.Combine(AppsFolder, folder);
             }
 
-            /// <summary>
-            /// Game executables, most likely first : user choice, installed program, catalog patterns, then the executables of the game folder.
-            /// </summary>
             public List<string> GetExecutables(string id)
             {
                 var ret = new List<string>();
