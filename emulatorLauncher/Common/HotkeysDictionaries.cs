@@ -54,6 +54,7 @@ namespace EmulatorLauncher
             { "desmume", "DeSmuME-VS2022-x64-Release" },
             { "dolphin", "Dolphin" },
             { "duckstation", "duckstation-qt-x64-ReleaseLTCG" },
+            { "emusyne", "emusyne-gui" },
             { "fbneo", "fbneo64" },
             { "flycast", "flycast" },
             { "jgenesis", "jgenesis-gui" },
@@ -244,6 +245,15 @@ namespace EmulatorLauncher
                     new EmulatorHotkeyInfo("input_disk_prev", "SwitchToPreviousDisc", "f9"),
                     new EmulatorHotkeyInfo("input_disk_next", "SwitchToNextDisc", "f10"),
                     new EmulatorHotkeyInfo("input_disk_eject_toggle", "ChangeDisc", "f11")
+                }),
+
+            new EmulatorHotkey("emusyne", new EmulatorHotkeyInfo[]
+                {
+                    new EmulatorHotkeyInfo("input_menu_toggle", "console_menu", "F1"),
+                    new EmulatorHotkeyInfo("input_toggle_fullscreen", "fullscreen", "F"),
+                    new EmulatorHotkeyInfo("input_hold_fast_forward", "fast_forward", "L"),
+                    new EmulatorHotkeyInfo("input_screenshot", "screenshot", "F8"),
+                    new EmulatorHotkeyInfo("input_pause_toggle", "pause", "P")
                 }),
 
             new EmulatorHotkey("fbneo", new EmulatorHotkeyInfo[]

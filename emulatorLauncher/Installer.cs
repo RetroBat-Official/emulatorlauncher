@@ -64,6 +64,7 @@ namespace EmulatorLauncher
             { new Installer("eden", "eden", "eden.exe") },
             { new Installer("eduke32", "eduke32", "eduke32.exe") },
             { new Installer("eka2l1", "eka2l1", "eka2l1_qt.exe") },
+            { new Installer("emusyne", "emusyne", "emusyne-gui.exe") },
             { new Installer("fbneo", "fbneo", "fbneo64.exe") },
             { new Installer("flycast", "flycast", "flycast.exe") },
             { new Installer("fpinball", "fpinball", "Future Pinball.exe") },

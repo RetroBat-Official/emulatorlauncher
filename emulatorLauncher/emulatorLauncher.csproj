@@ -345,6 +345,10 @@
     <Compile Include="Generators\Eka2l1.Controllers.cs">
       <DependentUpon>Eka2l1.Generator.cs</DependentUpon>
     </Compile>
+    <Compile Include="Generators\Emusyne.Generator.cs" />
+    <Compile Include="Generators\Emusyne.Controllers.cs">
+      <DependentUpon>Emusyne.Generator.cs</DependentUpon>
+    </Compile>
     <Compile Include="Generators\ExeLauncher.Generator.cs" />
     <Compile Include="Generators\ExeLauncher.Guns.cs">
       <DependentUpon>ExeLauncher.Generator.cs</DependentUpon>
