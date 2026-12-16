@@ -199,22 +199,22 @@ namespace EmulatorLauncher
                         {
                             case "default":
                                 ini.WriteValue("Video", "ForceAspectRatio", "false");
-                                ini.WriteValue("Video", "ForcedAspect", "1.3333333333333333");
+                                ini.WriteValue("Video", "ForcedAspect", "'4:3'");
                                 break;
                             case "43":
                                 ini.WriteValue("Video", "ForceAspectRatio", "true");
-                                ini.WriteValue("Video", "ForcedAspect", "1.3333333333333333");
+                                ini.WriteValue("Video", "ForcedAspect", "'4:3'");
                                 break;
                             case "169":
                                 ini.WriteValue("Video", "ForceAspectRatio", "true");
-                                ini.WriteValue("Video", "ForcedAspect", "1.7777777777777777");
+                                ini.WriteValue("Video", "ForcedAspect", "'16:9'");
                                 break;
                         }
                     }
                     else
                     {
                         ini.WriteValue("Video", "ForceAspectRatio", "false");
-                        ini.WriteValue("Video", "ForcedAspect", "1.3333333333333333");
+                        ini.WriteValue("Video", "ForcedAspect", "'4:3'");
                     }
 
                     BindBoolIniFeature(ini, "Video", "ForceIntegerScaling", "integerscale", "true", "false");
@@ -225,6 +225,14 @@ namespace EmulatorLauncher
                     BindBoolIniFeatureOn(ini, "Video.SoftwareRenderer", "ThreadedVDP1", "ymir_threaded_vdp1", "true", "false");
                     BindBoolIniFeatureOn(ini, "Video.SoftwareRenderer", "ThreadedVDP2", "ymir_threaded_vdp2", "true", "false");
                     BindBoolIniFeatureOn(ini, "Video.SoftwareRenderer", "ThreadedDeinterlacer", "ymir_threaded_deint", "true", "false");
+
+                    // Graphics backend: Ymir reverts to the SDL renderer by itself if it fails
+                    string backend = SystemConfig.GetValueOrDefault("ymir_gfxbackend", "Direct3D12");
+                    ini.WriteValue("Video", "GraphicsBackend", "'" + backend + "'");
+
+                    // Hardware VDP1/VDP2 rendering (experimental), Direct3D 12 only
+                    bool hwRendering = backend == "Direct3D12" && SystemConfig.getOptBoolean("ymir_hwrendering");
+                    ini.WriteValue("Video", "UseHardwareAcceleration", hwRendering ? "true" : "false");
 
                     // Audio
                     BindTomlString(ini, "Audio", "InterpolationMode", "ymir_interpolation", "Linear");
