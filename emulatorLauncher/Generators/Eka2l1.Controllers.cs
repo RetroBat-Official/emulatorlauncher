@@ -104,14 +104,32 @@ namespace EmulatorLauncher
                             {
                                 Type = "controller",
                                 Data = new Dictionary<string, string>()
-                            {
-                                { "controller_id", index },
-                                { "button_id", button }
-                            }
+                                {
+                                    { "controller_id", index },
+                                    { "button_id", button }
+                                }
                             },
                             Target = target
                         });
                     }
+                }
+
+                // Extra controller sources: left stick as D-pad, green softkey on R3
+                foreach (var input in extraPadKeys)
+                {
+                    mappingInfo.Add(new Eka2l1MappingInfo()
+                    {
+                        Source = new Eka2l1MappingSource()
+                        {
+                            Type = "controller",
+                            Data = new Dictionary<string, string>()
+                            {
+                                { "controller_id", index },
+                                { "button_id", input.Value }
+                            }
+                        },
+                        Target = input.Key
+                    });
                 }
             }
 
@@ -142,6 +160,16 @@ namespace EmulatorLauncher
             { "57", "304" },        // 9 - Right joystick right
             { "42", "308" },        // star - L2
             { "127", "309" },       // diese - R2
+        };
+
+        // EKA2L1 accepts several sources for one key
+        private readonly Dictionary<string, string> extraPadKeys = new Dictionary<string, string>()
+        {
+            { "16", "303" },        // Up - left joystick up
+            { "17", "302" },        // Down - left joystick down
+            { "14", "301" },        // Left - left joystick left
+            { "15", "300" },        // Right - left joystick right
+            { "180", "5" },         // Green softkey - R3 (keyboard F3 kept)
         };
 
         private readonly Dictionary<string, string> keyboardDefaults = new Dictionary<string, string>()

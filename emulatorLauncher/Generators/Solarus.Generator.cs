@@ -27,6 +27,7 @@ namespace EmulatorLauncher
             if (GetSavesFolderName(rom, out string optionDir))
             {
                 savesFileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".solarus", optionDir);
+                LinkSavesFolder(savesFileDir, optionDir);
             }
 
             //Applying bezels
@@ -122,6 +123,45 @@ namespace EmulatorLauncher
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Solarus writes in %USERPROFILE%\.solarus\<write_dir> (PhysFS user dir, GetUserProfileDirectoryW, no override).
+        /// That folder becomes a junction to saves\solarus\<write_dir>, recreated at each launch (RetroBat moved or copied).
+        /// </summary>
+        private void LinkSavesFolder(string userDir, string writeDir)
+        {
+            try
+            {
+                string target = Path.Combine(PathHelper.ResolvePath(AppConfig.GetFullPath("saves")), "solarus", writeDir);
+
+                var info = new DirectoryInfo(userDir);
+                if (info.Exists)
+                {
+                    if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        Directory.Delete(userDir); // removes the link only
+                    else
+                    {
+                        // Saves made before : moved once into RetroBat, left alone if RetroBat already has some
+                        if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                        {
+                            SimpleLogger.Instance.Warning("[SolarusGenerator] Saves found in both " + userDir + " and " + target + ", nothing linked.");
+                            return;
+                        }
+
+                        FileTools.CopyDirectory(userDir, target, true, true);
+                        Directory.Delete(userDir, true);
+                    }
+                }
+
+                Directory.CreateDirectory(target);
+                Directory.CreateDirectory(Path.GetDirectoryName(userDir));
+                FileTools.CreateSymlink(userDir, target, true);
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[SolarusGenerator] Unable to link saves folder : " + ex.Message);
+            }
         }
     }
 }

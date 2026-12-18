@@ -188,7 +188,7 @@ namespace EmulatorLauncher
         #endregion
 
         #region private methods
-        static List<string> arcadeSystems = new List<string>() { "mame", "fbneo", "atomiswave", "model3", "naomi", "naomi2" };
+        static List<string> arcadeSystems = new List<string>() { "mame", "fbneo", "atomiswave", "model1", "model2", "model3", "naomi", "naomi2", "segastv", "system32" };
         static List<string> gbSystems = new List<string>() { "gb", "gbc", "gb2players", "gbc2players", "gameboy", "gameboycolor" };
         static List<string> psxSystems = new List<string>() { "psx", "ps1", "playstation" };
         static List<string> msggSystems = new List<string>() { "gamegear", "gg", "mastersystem", "ms", "sg1000" };

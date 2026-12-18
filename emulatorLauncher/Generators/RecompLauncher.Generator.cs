@@ -20,25 +20,28 @@ namespace EmulatorLauncher
         private bool _launcherMode = false;
         private QuiverLauncherGenerator _quiver;
         protected override bool UseGenericScreenPlacement { get { return true; } }
+        public bool ForceLauncher { get; set; }
 
         public override ProcessStartInfo Generate(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
         {
             string path = AppConfig.GetFullPath("recomplauncher");
             string launcherExe = string.IsNullOrEmpty(path) ? null : Path.Combine(path, RecompRouter.RecompLauncherExe);
+            bool useLauncher = ForceLauncher || SystemConfig.getOptBoolean("recomplauncher_useLauncher");
 
             if (launcherExe == null || !File.Exists(launcherExe))
-                return DelegateToQuiver(system, emulator, core, rom, playersControllers, resolution);
+                return DelegateToQuiver(system, emulator, core, rom, playersControllers, resolution, useLauncher);
 
-            // A running launcher would take the command and rewrite library.json
             KillLauncher();
             SetupLauncher(path);
 
-            if (!SystemConfig.getOptBoolean("recomplauncher_useLauncher"))
-            {
-                string gameId = RecompRouter.GetRecompLauncherGameId(rom);
-                if (gameId == null)
-                    return DelegateToQuiver(system, emulator, core, rom, playersControllers, resolution);
+            string gameId = RecompRouter.GetRecompLauncherGameId(rom);
 
+            // Not a RecompLauncher game : Quiver starts its own games and opens its own launcher
+            if (gameId == null && (!useLauncher || QuiverLauncherGenerator.IsQuiverGame(rom)))
+                return DelegateToQuiver(system, emulator, core, rom, playersControllers, resolution, useLauncher);
+
+            if (!useLauncher)
+            {
                 string gameExe = GetGameExecutable(path, gameId);
                 if (!string.IsNullOrEmpty(gameExe))
                     _exename = Path.GetFileNameWithoutExtension(gameExe);
@@ -57,22 +60,27 @@ namespace EmulatorLauncher
             _launcherMode = true;
             _exename = LauncherProcessName;
 
+            // Launcher opened on the game's page
+            string arguments = ShouldRunFullscreen() ? "--bigpicture" : "--desktop";
+            if (gameId != null)
+                arguments += " recomplauncher://game/" + gameId;
+
             return new ProcessStartInfo()
             {
                 FileName = launcherExe,
                 WorkingDirectory = path,
-                Arguments = ShouldRunFullscreen() ? "--bigpicture" : "--desktop"
+                Arguments = arguments
             };
         }
 
         /// <summary>
         /// Not a RecompLauncher game : Quiver generator handles Quiver games and falls back to ExeLauncher.
         /// </summary>
-        private ProcessStartInfo DelegateToQuiver(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
+        private ProcessStartInfo DelegateToQuiver(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution, bool useLauncher)
         {
             SimpleLogger.Instance.Info("[RecompLauncher] Not a RecompLauncher game, using QuiverLauncher generator.");
 
-            _quiver = new QuiverLauncherGenerator();
+            _quiver = new QuiverLauncherGenerator() { ForceLauncher = useLauncher };
             var psi = _quiver.Generate(system, emulator, core, rom, playersControllers, resolution);
 
             DependsOnDesktopResolution = _quiver.DependsOnDesktopResolution;
@@ -84,7 +92,7 @@ namespace EmulatorLauncher
         #region configuration
         internal static void SetupLauncher(string path)
         {
-            // Portable mode : everything is stored in <path>\data
+            // Portable mode : everything is stored in \data
             string portableFile = Path.Combine(path, "portable.txt");
             if (!File.Exists(portableFile) && !File.Exists(Path.Combine(path, "portable")))
             {
@@ -109,7 +117,7 @@ namespace EmulatorLauncher
             var settings = library["settings"] as JObject;
             if (settings != null)
             {
-                // Closing the window must end the process, otherwise RetroBat keeps waiting for a launcher hidden in the tray
+                // Closing the window must end the process
                 settings["close_to_tray"] = false;
                 settings["start_at_login"] = false;
 
@@ -169,7 +177,7 @@ namespace EmulatorLauncher
 
             oldLauncherPath = oldLauncherPath.Substring(0, oldLauncherPath.Length - suffix.Length);
 
-            // Old RetroBat folder = old launcher folder without "emulators\recomplauncher"
+            // previous versions folder management
             string oldRoot = oldLauncherPath;
             string newRoot = path.TrimEnd('\\');
             string retrobatPath = Program.AppConfig.GetFullPath("retrobat");
@@ -240,9 +248,6 @@ namespace EmulatorLauncher
             return string.IsNullOrEmpty(exe) ? null : Path.Combine((string)game["path"], exe);
         }
 
-        /// <summary>
-        /// Id of the RecompLauncher game containing this executable, null if it is not a RecompLauncher game.
-        /// </summary>
         public static string FindGameByExecutable(string path, string exe)
         {
             JObject library = LoadJson(GetLibraryFile(path));
@@ -251,14 +256,12 @@ namespace EmulatorLauncher
 
             var games = GetInstalledGames(library).ToList();
 
-            // Game folder stored in library.json
             foreach (var game in games)
             {
                 if (RecompRouter.IsInFolder(exe, (string)game.Value["path"]))
                     return game.Key;
             }
 
-            // RetroBat folder moved and library.json not rebased yet : match the game folder name inside the library folders
             var libraryFolders = new List<string>() { Path.Combine(path, "data", "games") };
             var settings = library["settings"] as JObject;
             if (settings != null)
@@ -291,7 +294,7 @@ namespace EmulatorLauncher
         }
 
         /// <summary>
-        /// Creates "&lt;name&gt; (RecompLauncher).m3u" in roms\recomp for each installed game.
+        /// Creates m3u files in roms folder for each installed game.
         /// </summary>
         public static void UpdateRecompLauncherGames()
         {
@@ -301,7 +304,7 @@ namespace EmulatorLauncher
                 if (string.IsNullOrEmpty(path) || !File.Exists(Path.Combine(path, RecompRouter.RecompLauncherExe)))
                     return;
 
-                // Rebase paths first if RetroBat was moved (library.json is rewritten by a running launcher)
+                // Rebase paths first if RetroBat was moved
                 if (Process.GetProcessesByName(LauncherProcessName).Length == 0)
                     SetupLauncher(path);
 
@@ -316,6 +319,9 @@ namespace EmulatorLauncher
                 if (romPath == null)
                     return;
 
+                var gamelist = new RecompGamelist(romPath);
+                Dictionary<string, JObject> catalog = null;
+
                 foreach (var game in games)
                 {
                     string exe = GetGameExecutable(game.Value);
@@ -327,10 +333,119 @@ namespace EmulatorLauncher
                         name = game.Key;
 
                     SimpleLogger.Instance.Info("[RecompLauncher] Found: " + name);
-                    RecompRouter.WriteM3u(Path.Combine(romPath, FileTools.CleanupName(name.Trim()) + " (RecompLauncher).m3u"), exe);
+                    string m3u = RecompRouter.WriteM3u(Path.Combine(romPath, FileTools.CleanupName(name.Trim()) + " (RecompLauncher).m3u"), exe);
+                    if (m3u == null || gamelist.IsComplete(m3u))
+                        continue;
+
+                    // Catalog read only when a game needs it (large file)
+                    if (catalog == null)
+                        catalog = LoadCatalog(path);
+
+                    JObject app;
+                    catalog.TryGetValue(game.Key, out app);
+                    gamelist.Update(m3u, GetGameInfo(path, name.Trim(), game.Value, app));
                 }
+
+                gamelist.Save();
             }
             catch (Exception ex) { SimpleLogger.Instance.Error("[RecompLauncher] Library scan failed: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// Games of the catalog (data\cache\pc-catalog.json), by id.
+        /// </summary>
+        private static Dictionary<string, JObject> LoadCatalog(string path)
+        {
+            var ret = new Dictionary<string, JObject>(StringComparer.InvariantCultureIgnoreCase);
+
+            var catalog = LoadJson(Path.Combine(path, "data", "cache", "pc-catalog.json"));
+            var apps = catalog == null ? null : catalog["apps"] as JArray;
+            if (apps == null)
+                return ret;
+
+            foreach (var app in apps.OfType<JObject>())
+            {
+                string id = (string)app["id"];
+                if (!string.IsNullOrEmpty(id) && !ret.ContainsKey(id))
+                    ret[id] = app;
+            }
+
+            return ret;
+        }
+
+        private static RecompGamelist.GameInfo GetGameInfo(string path, string name, JObject installed, JObject app)
+        {
+            // Pictures picked by the player in RecompLauncher first
+            var info = new RecompGamelist.GameInfo()
+            {
+                Name = RecompGamelist.GetDisplayName(app == null ? null : (string)app["game"], name, "RecompLauncher"),
+                Cover = GetLocalArt(path, installed, "cover_file"),
+                Hero = GetLocalArt(path, installed, "hero_file"),
+                Logo = GetLocalArt(path, installed, "logo_file")
+            };
+
+            // Game added by its GitHub link : not in the catalog
+            if (app == null)
+                return info;
+
+            info.Family = (string)app["game"];
+            info.Cover = info.Cover ?? GetCatalogArt(app, "cover");
+            info.Hero = info.Hero ?? GetCatalogArt(app, "hero");
+            info.Logo = info.Logo ?? GetCatalogArt(app, "logo");
+
+            // Recomp blurb, then the original game summary
+            var about = app["about"] as JObject;
+            info.Desc = string.Join("\n\n", new[] { (string)app["blurb"], about == null ? null : (string)about["summary"] }
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim()));
+
+            if (about == null)
+                return info;
+
+            info.ReleaseDate = (string)about["released"];
+            info.Developer = (string)about["developer"];
+            info.Publisher = (string)about["publisher"];
+
+            var genres = about["genres"] as JArray;
+            if (genres != null)
+                info.Genre = string.Join(" / ", genres.Select(g => (string)g).Where(g => !string.IsNullOrWhiteSpace(g)));
+
+            var rating = about["rating"];
+            if (rating != null && (rating.Type == JTokenType.Integer || rating.Type == JTokenType.Float))
+                info.Rating = (double)rating;
+
+            return info;
+        }
+
+        private static string GetLocalArt(string path, JObject installed, string key)
+        {
+            string file = (string)installed[key];
+            if (string.IsNullOrWhiteSpace(file))
+                return null;
+
+            if (!Path.IsPathRooted(file))
+                file = Path.Combine(path, "data", file);
+
+            return File.Exists(file) ? file : null;
+        }
+
+        private static string GetCatalogArt(JObject app, string kind)
+        {
+            string avatar = (string)app["developer_avatar"];
+
+            foreach (var key in new[] { "project_" + kind, kind })
+            {
+                string url = (string)app[key];
+                if (string.IsNullOrWhiteSpace(url) || url == avatar)
+                    continue;
+
+                if (url.StartsWith("http://", StringComparison.InvariantCultureIgnoreCase) || url.StartsWith("https://", StringComparison.InvariantCultureIgnoreCase))
+                    return url;
+
+                return "https://recomplauncher.com/" + url.TrimStart('/');
+            }
+
+            return null;
         }
         #endregion
 
@@ -343,7 +458,6 @@ namespace EmulatorLauncher
             if (!string.IsNullOrEmpty(_exename))
                 mapping = PadToKey.AddOrUpdateKeyMapping(mapping, _exename, InputKey.hotkey | InputKey.start, "(%{CLOSE})");
 
-            // Launcher mode : games started from RecompLauncher must also close with HOTKEY + START
             if (_launcherMode)
             {
                 string path = AppConfig.GetFullPath("recomplauncher");
@@ -367,10 +481,9 @@ namespace EmulatorLauncher
                 return quiverRet;
             }
 
-            int ret = base.RunAndWait(path);
+            int ret = _launcherMode ? base.RunAndWait(path) : RunGame(path);
             Thread.Sleep(500);
 
-            // Launcher mode : the launcher may restart (update). Game mode : the game is started by a second launcher process
             if (!string.IsNullOrEmpty(_exename))
                 QuiverLauncherGenerator.WaitForProcessName(_exename, 0);
 
@@ -378,6 +491,76 @@ namespace EmulatorLauncher
                 KillLauncher();
 
             return ret;
+        }
+
+        /// <summary>
+        /// --play : the first launcher process waits up to 5 minutes for the game, even when the player closed the launcher window (no ROM chosen...).
+        /// Until the game is seen, stop waiting when no other launcher process is running. Once the game runs, normal wait.
+        /// </summary>
+        private int RunGame(ProcessStartInfo path)
+        {
+            var process = StartEmulator(path);
+            if (process == null)
+                return ExitCode == ExitCodes.CustomError ? -1 : 0;
+
+            var runTime = Stopwatch.StartNew();
+
+            try
+            {
+                Job.Current.AddProcess(process);
+
+                int idleSeconds = 0;
+                while (!process.WaitForExit(1000))
+                {
+                    var state = GetPlayState(process.Id);
+                    if (state == PlayState.GameRunning)
+                    {
+                        process.WaitForExit();
+                        break;
+                    }
+
+                    idleSeconds = state == PlayState.LauncherRunning ? 0 : idleSeconds + 1;
+                    if (idleSeconds < 3)
+                        continue;
+
+                    SimpleLogger.Instance.Info("[RecompLauncher] Launcher closed without running the game.");
+                    try { process.Kill(); } catch { }
+                    return 0;
+                }
+
+                return HandleExitCode(ReportExitCode(process, path), runTime.Elapsed, path);
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Error("[RecompLauncher] Error while waiting for the game : " + ex.Message, ex);
+            }
+
+            return -1;
+        }
+
+        private enum PlayState { Nothing, LauncherRunning, GameRunning }
+
+        /// <summary>
+        /// Is the game running, or a launcher process other than the one waiting (window, game setup) ?
+        /// </summary>
+        private PlayState GetPlayState(int waitingProcessId)
+        {
+            var state = PlayState.Nothing;
+
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(_exename) && p.ProcessName.Equals(_exename, StringComparison.InvariantCultureIgnoreCase))
+                        state = PlayState.GameRunning;
+                    else if (state == PlayState.Nothing && p.Id != waitingProcessId && p.ProcessName.Equals(LauncherProcessName, StringComparison.InvariantCultureIgnoreCase))
+                        state = PlayState.LauncherRunning;
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+
+            return state;
         }
 
         public override void Cleanup()
@@ -420,7 +603,6 @@ namespace EmulatorLauncher
 
             try
             {
-                // Keep dates as plain strings, Newtonsoft would rewrite them
                 using (var reader = new JsonTextReader(new StringReader(File.ReadAllText(file))) { DateParseHandling = DateParseHandling.None })
                     return JObject.Load(reader);
             }

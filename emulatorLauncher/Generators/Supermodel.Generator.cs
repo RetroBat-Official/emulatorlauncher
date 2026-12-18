@@ -83,7 +83,9 @@ namespace EmulatorLauncher
 
             _resolution = resolution;
 
-            bool wideScreen = SystemConfig["widescreen"] == "1" || SystemConfig["widescreen"] == "2" || (!SystemConfig.isOptSet("widescreen") && isWideScreen);
+            // System 32 is 2D: no widescreen hack, only stretch
+            bool wideScreen = system == "system32" ? SystemConfig["widescreen"] == "2" :
+                SystemConfig["widescreen"] == "1" || SystemConfig["widescreen"] == "2" || (!SystemConfig.isOptSet("widescreen") && isWideScreen);
             bool fullscreen = ShouldRunFullscreen();
             bool fullscreenRequested = (fullscreen && !SystemConfig.isOptSet("videomode")) || SystemConfig.getOptBoolean("forcefullscreen");
 
@@ -238,7 +240,8 @@ namespace EmulatorLauncher
                         ini.Remove(" Global ", "Outputs");
 
                     // ROM folder of the GUI
-                    string romSystem = SystemConfig["system"] == "model1" || SystemConfig["system"] == "model2" ? SystemConfig["system"] : "model3";
+                    string currentSystem = SystemConfig["system"];
+                    string romSystem = currentSystem == "model1" || currentSystem == "model2" || currentSystem == "system32" ? currentSystem : "model3";
                     string rompath = Path.Combine(AppConfig.GetFullPath("roms"), romSystem);
                     ini.WriteValue(" Global ", "ROMDirectory", rompath);
 

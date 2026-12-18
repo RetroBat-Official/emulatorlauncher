@@ -1,6 +1,7 @@
 using EmulatorLauncher.Common;
 using EmulatorLauncher.Common.EmulationStation;
 using EmulatorLauncher.Common.Joysticks;
+using EmulatorLauncher.Common.Lightguns;
 using EmulatorLauncher.PadToKeyboard;
 using System;
 using System.Collections.Generic;
@@ -22,9 +23,11 @@ namespace EmulatorLauncher
 
         private string _path;
         private string _exe;
+        private string _system;
         private ScreenResolution _resolution;
         private BezelFiles _bezelFileInfo;
         private XbasedScreenAnchor _screenAnchor;
+        private bool _menu43;
         private SaveStatesWatcher _saveStatesWatcher;
         private bool _pad2Keyoverride = false;
 
@@ -38,19 +41,32 @@ namespace EmulatorLauncher
 
             SetSdl3EmulatorVersion(_exe);
 
+            _system = system;
             _resolution = resolution;
             bool fullscreen = ShouldRunFullscreen();
 
-            // Extracted games: only a file named default.xbe (or its folder) is read as a disc
-            if (Path.GetExtension(rom).Equals(".xbe", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(rom).Equals("default.xbe", StringComparison.OrdinalIgnoreCase))
+            // Extracted Xbox games: only a file named default.xbe (or its folder) is read as a disc (Chihiro: any xbe beside boot.id)
+            if (system != "chihiro" && Path.GetExtension(rom).Equals(".xbe", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(rom).Equals("default.xbe", StringComparison.OrdinalIgnoreCase))
                 SimpleLogger.Instance.Warning("[Generator] xbased only boots extracted games from a file named default.xbe : " + rom);
 
             bool widescreen = SystemConfig.getOptBoolean("xbased_widescreen");
             string ratio = SystemConfig.GetValueOrDefault("xbased_ratio", "auto");
+            bool picture43 = !widescreen && (ratio == "auto" || ratio == "4:3");
+
+            // Sinden: white border drawn on the RetroBat bezel, alone around a 16:9 picture
+            bool sinden = fullscreen && SystemConfig.getOptBoolean("use_guns") && RawLightgun.IsSindenLightGunConnected();
+            if (sinden)
+            {
+                Guns.StartSindenSoftware();
+                if (!picture43)
+                    SystemConfig["bezel"] = "none";
+            }
 
             // Fake bezels for a 4:3 picture only
-            if (fullscreen && !widescreen && (ratio == "auto" || ratio == "4:3"))
+            if (fullscreen && (picture43 || sinden))
                 _bezelFileInfo = BezelFiles.GetBezelFiles(system, rom, resolution, emulator);
+
+            _menu43 = picture43 && _bezelFileInfo != null;
 
             SetupSettings(system);
             SetupSaveStates(system, rom);
@@ -58,6 +74,10 @@ namespace EmulatorLauncher
             var commandArray = new List<string>();
             commandArray.Add("\"" + rom + "\"");
             commandArray.AddRange(GetCommandLineOptions(fullscreen, widescreen, ratio));
+
+            // Chihiro board region (jp, us, export): not set, the one chosen in xbased for the game
+            if (system == "chihiro" && SystemConfig.isOptSet("xbased_arcregion") && !string.IsNullOrEmpty(SystemConfig["xbased_arcregion"]))
+                commandArray.Add("arcregion=" + SystemConfig["xbased_arcregion"]);
 
             // Save state selected in EmulationStation, loaded from the RetroBat folder (its blobs are there)
             string stateFile = SystemConfig["state_file"];
@@ -217,10 +237,11 @@ namespace EmulatorLauncher
                 ini.Set("ui.lang", uiLanguages.Contains(lang) ? lang : "auto");
 
                 // In-game menu inside the 4:3 picture when a RetroBat bezel covers the sides
-                ini.Set("ui.43", _bezelFileInfo != null ? "1" : "0");
+                ini.Set("ui.43", _menu43 ? "1" : "0");
 
-                // In-game menu Quit closes xbased (else it opens the xbased dashboard, 1.2.22)
+                // In-game menu Quit closes xbased (else it opens the xbased dashboard, 1.2.22), without asking (1.2.36)
                 ini.Set("ui.quit", "exit");
+                ini.Set("ui.quitask", "0");
 
                 // Hard disk (game saves) in the RetroBat saves folder
                 string hddPath = GetHddPath(system);
@@ -289,6 +310,7 @@ namespace EmulatorLauncher
         /// <summary>
         /// Keyboard shortcuts on the RetroBat keys (es_padtokey sends them for the Select hotkey combos).
         /// No controller shortcut: Guide is not used in RetroBat.
+        /// Chihiro Test / Service on 0 / 9, sent by R3 / L3 (SetupCustomPadToKeyMapping).
         /// </summary>
         private void ConfigureHotkeys(XbasedIniFile ini)
         {
@@ -324,6 +346,11 @@ namespace EmulatorLauncher
 
                 keys["turbo"] = "none";
             }
+
+            // Cabinet Test / Service buttons (1.3.7), Chihiro only: the keys also exist on Xbox games (Steel Battalion uses 9 / 0)
+            bool operatorKeys = _system == "chihiro" && ArcadeTestService();
+            keys["arctest"] = operatorKeys ? "0" : "none";
+            keys["arcservice"] = operatorKeys ? "9" : "none";
 
             foreach (var key in keys)
             {
@@ -364,6 +391,24 @@ namespace EmulatorLauncher
             {
                 mapping = PadToKey.Load(Path.Combine(Path.GetTempPath(), "padToKey.xml"));
                 PadToKey.AddOrUpdateKeyMapping(mapping, "xbased", InputKey.hotkey | InputKey.start, "(%{CLOSE})");
+            }
+
+            return _system == "chihiro" && ArcadeTestService() ? AddOperatorButtons(mapping) : mapping;
+        }
+
+        /// <summary>
+        /// Chihiro Test / Service on R3 / L3 alone, as on the other arcade systems. xbased only offers Guide or Back chords
+        /// on the controller, so the controller sends the hk.arctest / hk.arcservice keys : 0 = Test, 9 = Service.
+        /// </summary>
+        private static PadToKey AddOperatorButtons(PadToKey mapping)
+        {
+            foreach (var button in new[] { new { Key = InputKey.r3, Code = "KEY_0" }, new { Key = InputKey.l3, Code = "KEY_9" } })
+            {
+                mapping = PadToKey.AddOrUpdateKeyMapping(mapping, "xbased", button.Key, (string)null);
+
+                var input = mapping?["xbased"]?[button.Key];
+                if (input != null)
+                    input.Code = button.Code;
             }
 
             return mapping;

@@ -342,8 +342,8 @@ namespace EmulatorLauncher
 
             bool multiplayer = j2index != -1;
 
-            // Star Wars Trilogy (Model 3) needs the X axis inverted, Model 1 and Model 2 games reverse it themselves
-            string analogXInv = SystemConfig["system"] == "model1" || SystemConfig["system"] == "model2" ? "" : "_INV";
+            // Star Wars Trilogy (Model 3) needs the X axis inverted, Model 1, Model 2 and System 32 games reverse it themselves
+            string analogXInv = SystemConfig["system"] == "model1" || SystemConfig["system"] == "model2" || SystemConfig["system"] == "system32" ? "" : "_INV";
             bool enableServiceMenu = ArcadeTestService("m3_service");
 
             // Invert indexes option
@@ -2193,7 +2193,7 @@ namespace EmulatorLauncher
             ini.WriteValue(" Global ", "InputAnalogJoyRight", "\"KEY_RIGHT\"");
             ini.WriteValue(" Global ", "InputAnalogJoyUp", "\"KEY_UP\"");
             ini.WriteValue(" Global ", "InputAnalogJoyDown", "\"KEY_DOWN\"");
-            ini.WriteValue(" Global ", "InputAnalogJoyX", "\"" + _mouse1 + (SystemConfig["system"] == "model1" || SystemConfig["system"] == "model2" ? "_XAXIS" : "_XAXIS_INV") + "\"");
+            ini.WriteValue(" Global ", "InputAnalogJoyX", "\"" + _mouse1 + (SystemConfig["system"] == "model1" || SystemConfig["system"] == "model2" || SystemConfig["system"] == "system32" ? "_XAXIS" : "_XAXIS_INV") + "\"");
             ini.WriteValue(" Global ", "InputAnalogJoyY", "\"" + _mouse1 + "_YAXIS\"");
             ini.WriteValue(" Global ", "InputAnalogJoyTrigger", "\"KEY_A," + _mouse1 + "_LEFT_BUTTON\"");
             ini.WriteValue(" Global ", "InputAnalogJoyEvent", "\"KEY_S," + _mouse1 + "_RIGHT_BUTTON\"");
@@ -2457,6 +2457,7 @@ namespace EmulatorLauncher
         /// <summary>
         /// Model 1 flight games : throttle lever (kept where it is left, like on the cabinet), view buttons (Wing War)
         /// and second analog stick of the Star Wars Arcade gunner (player 2). The analog throttle is not mapped.
+        /// The height lever (Air Rescue, Desert Tank) uses the throttle buttons.
         /// </summary>
         private static void WriteFlightMapping(IniFile ini, string throttleUp, string throttleDown, string[] views,
             string p2X, string p2Y, string p2Trigger1, string p2Trigger2, string[] p2Directions = null)
@@ -2466,6 +2467,10 @@ namespace EmulatorLauncher
             ini.WriteValue(" Global ", "InputThrottle", quote(null));
             ini.WriteValue(" Global ", "InputThrottleUp", quote(throttleUp));
             ini.WriteValue(" Global ", "InputThrottleDown", quote(throttleDown));
+
+            ini.WriteValue(" Global ", "InputHeightLever", quote(null));
+            ini.WriteValue(" Global ", "InputHeightLeverUp", quote(throttleUp));
+            ini.WriteValue(" Global ", "InputHeightLeverDown", quote(throttleDown));
 
             for (int i = 0; i < 4; i++)
                 ini.WriteValue(" Global ", "InputFlightView" + (i + 1), quote(views[i]));
@@ -2639,6 +2644,9 @@ namespace EmulatorLauncher
             "InputThrottle",
             "InputThrottleUp",
             "InputThrottleDown",
+            "InputHeightLever",
+            "InputHeightLeverUp",
+            "InputHeightLeverDown",
             "InputFlightView1",
             "InputFlightView2",
             "InputFlightView3",

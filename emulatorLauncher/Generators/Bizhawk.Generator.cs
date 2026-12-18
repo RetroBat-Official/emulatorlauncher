@@ -453,14 +453,15 @@ namespace EmulatorLauncher
 
             if (system == "channelf")
             {
-                // ChannelF firmware
-                string sl131253 = Path.Combine(AppConfig.GetFullPath("bios"), "sl131253.bin");
-                if (File.Exists(sl131253))
-                    firmware["ChannelF+ChannelF_sl131253"] = sl131253;
-                string sl131254 = Path.Combine(AppConfig.GetFullPath("bios"), "sl131254.bin");
-                if (File.Exists(sl131254))
-                    firmware["ChannelF+ChannelF_sl131254"] = sl131254;
-                string sl90025 = Path.Combine(AppConfig.GetFullPath("bios"), "sl90025.bin");
+                // ChannelF firmware (RetroBat names first, BizHawk names as fallback)
+                string bios = AppConfig.GetFullPath("bios");
+                string sl31253 = new[] { "sl31253.bin", "sl131253.bin" }.Select(f => Path.Combine(bios, f)).FirstOrDefault(File.Exists);
+                if (sl31253 != null)
+                    firmware["ChannelF+ChannelF_sl131253"] = sl31253;
+                string sl31254 = new[] { "sl31254.bin", "sl131254.bin" }.Select(f => Path.Combine(bios, f)).FirstOrDefault(File.Exists);
+                if (sl31254 != null)
+                    firmware["ChannelF+ChannelF_sl131254"] = sl31254;
+                string sl90025 = Path.Combine(bios, "sl90025.bin");
                 if (File.Exists(sl90025))
                     firmware["ChannelF+ChannelF_sl90025"] = sl90025;
             }

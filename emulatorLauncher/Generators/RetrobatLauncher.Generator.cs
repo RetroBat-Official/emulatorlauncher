@@ -64,6 +64,10 @@ namespace EmulatorLauncher
             if (folder.Equals("recomplauncher", StringComparison.InvariantCultureIgnoreCase))
                 RecompLauncherGenerator.SetupLauncher(Path.GetDirectoryName(path));
 
+            // Emusyne : portable ini, hard disk and paths (no first run window, no disk dialog)
+            if (folder.Equals("emusyne", StringComparison.InvariantCultureIgnoreCase))
+                EmusyneGenerator.SetupLauncher(Path.GetDirectoryName(path));
+
             var ret = new ProcessStartInfo()
             {
                 FileName = path,

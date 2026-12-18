@@ -35,14 +35,27 @@ namespace EmulatorLauncher
             return File.Exists(exe) ? exe : null;
         }
 
+        /// <summary>File version of the executable. The standalone build (10.9+, recommended on Windows) has no version resource.</summary>
         private static Version GetExeVersion(string exe)
         {
             try
             {
                 var info = FileVersionInfo.GetVersionInfo(exe);
-                return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+                if (info.FileMajorPart > 0)
+                    return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+
+                if (IsStandaloneBuild(exe))
+                    return X9Version;
             }
-            catch { return new Version(0, 0, 0, 0); }
+            catch { }
+
+            return new Version(0, 0, 0, 0);
+        }
+
+        /// <summary>10.9+ standalone build : console executable without version resource, shipped with winevbs64.dll (VBScript engine).</summary>
+        private static bool IsStandaloneBuild(string exe)
+        {
+            return File.Exists(Path.Combine(Path.GetDirectoryName(exe), "winevbs64.dll"));
         }
 
         /// <summary>
@@ -72,6 +85,9 @@ namespace EmulatorLauncher
             using (var ini = new IniFile(iniFile, IniOptions.UseSpaces | IniOptions.KeepEmptyValues | IniOptions.KeepEmptyLines | IniOptions.NoInlineComments))
             {
                 SimpleLogger.Instance.Info("[Generator] Writing config to VPinballX.ini file (10.9).");
+
+                // Screens are set by RetroBat : the startup wizard of VPX must not open
+                ini.WriteValue("Frontend", "SetupDone", "1");
 
                 // Plugins : an enabled plugin is used instead of the COM object asked by the table script
                 bool b2s = !SystemConfig.isOptSet("enableb2s") || string.IsNullOrEmpty(SystemConfig["enableb2s"]) || SystemConfig.getOptBoolean("enableb2s");
@@ -119,7 +135,7 @@ namespace EmulatorLauncher
                 }
 
                 ini.WriteValue("Player", "AAFactor", SystemConfig.GetValueOrDefault("vp_supersampling", "1.000000"));
-                ini.WriteValue("Player", "FXAA", SystemConfig.GetValueOrDefault("vp_antialiasing", "0"));
+                ini.WriteValue("Player", "FXAA", SystemConfig.GetValueOrDefault("vp_antialiasing", "7"));   // VPX default : Quality FAAA
                 ini.WriteValue("Player", "Sharpen", SystemConfig.GetValueOrDefault("vp_sharpen", "0"));
 
                 // View setup : 0 = desktop, 1 = cabinet, 2 = full single screen (FSS). AUTO follows the screen layout

@@ -283,6 +283,7 @@ namespace EmulatorLauncher.Libretro
                 { "vaporspec", "VaporSpec" },
                 { "vbam", "VBA-M" },
                 { "vba_next", "VBA Next" },
+                { "vboycolor", "VBoy Color" },
                 { "vecx", "VecX" },
                 { "vemulator", "VeMUlator" },
                 { "vice_x128", "VICE x128" },
@@ -498,6 +499,7 @@ namespace EmulatorLauncher.Libretro
             ConfigureTGBDual(retroarchConfig, coreSettings, system, core);
             ConfigureTheodore(retroarchConfig, coreSettings, system, core);
             ConfigureTyrquake(retroarchConfig, coreSettings, system, core);
+            ConfigureVBoyColor(retroarchConfig, coreSettings, system, core);
             ConfigureVecx(retroarchConfig, coreSettings, system, core);
             Configurevice(retroarchConfig, coreSettings, system, core);
             ConfigureVirtualJaguar(retroarchConfig, coreSettings, system, core);
@@ -1827,6 +1829,8 @@ namespace EmulatorLauncher.Libretro
                 return;
 
             // Controls
+            BindBoolFeature(coreSettings, "dice_use_mouse_pointer_for_paddle_1", "dice_mouse_paddle", "enabled", "disabled");
+            BindBoolFeature(coreSettings, "dice_paddle_joystick_absolute", "dice_paddle_absolute", "enabled", "disabled");
         }
 
         private void ConfigureDesmume(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
@@ -4654,9 +4658,15 @@ namespace EmulatorLauncher.Libretro
             if (core != "mednafen_vb")
                 return;
 
+            BindFeature(coreSettings, "vb_cpu_emulation", "vb_cpu_emulation", "fast");
+
             // 3D: anaglyph mode without preset shows the left eye only (2D)
             string mode = SystemConfig["vb_3dmode"];
             coreSettings["vb_3dmode"] = mode == "sidebyside" ? "side-by-side" : "anaglyph";
+
+            // Both eyes side by side do not fit a bezel
+            if (mode == "sidebyside")
+                SystemConfig["bezel"] = "none";
 
             if (mode == "redblue")
                 coreSettings["vb_anaglyph_preset"] = "red & blue";
@@ -4670,6 +4680,7 @@ namespace EmulatorLauncher.Libretro
             coreSettings["vb_color_mode"] = "black & " + color;
 
             BindBoolFeatureOn(coreSettings, "vb_right_analog_to_digital", "vb_right_analog_to_digital", "enabled", "disabled");
+            BindBoolFeature(coreSettings, "vb_opposite_directions", "vb_opposite_directions", "enabled", "disabled");
         }
 
         private void ConfigureMednafenWswan(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
@@ -6298,7 +6309,6 @@ namespace EmulatorLauncher.Libretro
             if (core != "sameduck")
                 return;
 
-            BindFeature(coreSettings, "sameduck_color_correction_mode", "sameduck_colorcorrect", "emulate hardware");
             BindBoolFeature(coreSettings, "sameduck_rumble", "sameduck_rumble", "never", "all games");
         }
 
@@ -6842,6 +6852,31 @@ namespace EmulatorLauncher.Libretro
                 retroarchConfig["input_auto_game_focus"] = "1";
                 retroarchConfig["input_auto_mouse_grab"] = "true";
             }
+        }
+
+        private void ConfigureVBoyColor(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
+        {
+            if (core != "vboycolor")
+                return;
+
+            BindFeature(coreSettings, "vb_cpu_emulation", "vb_cpu_emulation", "fast");
+
+            // Colors: each palette is used only by its color mode
+            BindFeature(coreSettings, "vboycolor_colors", "vboycolor_colors", "game");
+            BindFeature(coreSettings, "vboycolor_multicolor", "vboycolor_multicolor", "Arcade");
+            BindFeature(coreSettings, "vboycolor_gradient", "vboycolor_gradient", "Jade");
+            BindFeature(coreSettings, "vboycolor_tint", "vboycolor_tint", "Red");
+            BindBoolFeatureOn(coreSettings, "vboycolor_packs", "vboycolor_packs", "enabled", "disabled");
+
+            // 3D: both eyes side by side or stacked do not fit a bezel
+            string mode = SystemConfig.GetValueOrDefault("vboycolor_3d", "off");
+            coreSettings["vboycolor_3d"] = mode;
+
+            if (mode.StartsWith("side-by-side") || mode.StartsWith("top-bottom") || mode == "cross-eyed")
+                SystemConfig["bezel"] = "none";
+
+            BindFeature(coreSettings, "vb_right_analog_to_digital", "vboycolor_right_analog", "enabled");
+            BindBoolFeature(coreSettings, "vb_opposite_directions", "vb_opposite_directions", "enabled", "disabled");
         }
 
         private void ConfigureVecx(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)

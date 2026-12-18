@@ -23,7 +23,7 @@ namespace EmulatorLauncher.Libretro
         static readonly List<string> systemButtonInvert = new List<string>()
             { "gb", "gb2players", "gba", "gbc", "gbc2players", "sgb", "sgb-msu", "sgb-msu1", "gb-msu", "gb-msu1",
             "snes", "snes-msu", "snes-msu1", "superfamicom", "satellaview", "sufami", "sgb", "sgb-msu1", "sfc" };
-        static readonly List<string> systemButtonRotate = new List<string>() { "famicom", "nes", "fds", "mastersystem", "gamegear", "sg1000" };
+        static readonly List<string> systemButtonRotate = new List<string>() { "famicom", "nes", "fds", "mastersystem", "gamegear", "sg1000", "multivision" };
         static readonly List<string> systemMegadrive = new List<string>() { "genesis", "genesis-msu", "megadrive", "megacd", "megadrive-msu", "sega32x", "segacd" };
         static readonly List<string> systemMSX = new List<string>() { "msx1", "msx2", "msx2+", "msxturbor" };
         static readonly List<string> systemNES = new List<string>() { "nes", "fds", "famicom" };
@@ -372,8 +372,8 @@ namespace EmulatorLauncher.Libretro
                 }
                 #endregion
 
-                #region mastersystem, gamegear, sg1000
-                if ((system == "mastersystem" || system == "gamegear" || system == "sg1000") && rotateButtons)
+                #region mastersystem, gamegear, sg1000, multivision
+                if ((system == "mastersystem" || system == "gamegear" || system == "sg1000" || system == "multivision") && rotateButtons)
                 {
                     if (core == "fbneo")
                     {
@@ -896,7 +896,7 @@ namespace EmulatorLauncher.Libretro
 
         private static bool SetupCoreGameRemaps(string system, string core, string romName, Dictionary<string, string> inputremap, ConfigFile coreSettings, bool mameAuto = false, MessSystem messSystem = null)
         {
-            List<string> mameArcade = new List<string> { "mame", "hbmame", "neogeo64", "model1", "model2", "model3", "psxarcade", "cave", "segastv" };
+            List<string> mameArcade = new List<string> { "mame", "hbmame", "neogeo64", "model1", "model2", "model3", "psxarcade", "cave", "segastv", "system32" };
             if (core == null || system == null || romName == null || mameAuto)
                 return false;
 

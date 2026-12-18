@@ -682,10 +682,6 @@
     "biosFiles": [
       {
         "md5": "",
-        "file": "bios/ar_bios.zip"
-      },
-      {
-        "md5": "",
         "file": "bios/mame/hash/arcadia.xml"
       }
     ]
@@ -705,6 +701,16 @@
       {
         "md5": "",
         "file": "bios/mame/hash/archimedes.xml"
+      },
+      {
+        "md5": "",
+        "file": "bios/aa5000.zip",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/aa3010.zip",
+        "optional": true
       }
     ]
   },
@@ -866,27 +872,33 @@
       },
       {
         "md5": "",
-        "file": "bios/bbc_tube_80186.zip"
+        "file": "bios/bbc_tube_80186.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/bbcm.zip"
+        "file": "bios/bbcm.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/bbcmc.zip"
+        "file": "bios/bbcmc.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/bbc_bitstik1.zip"
+        "file": "bios/bbc_bitstik1.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/bbc_bitstik2.zip"
+        "file": "bios/bbc_bitstik2.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/mame/samples/bbc.zip"
+        "file": "bios/mame/samples/bbc.zip",
+        "optional": true
       },
       {
         "md5": "",
@@ -1083,15 +1095,17 @@
     "biosFiles": [
       {
         "md5": "ac9804d4c0e9d07e33472e3726ed15c3",
-        "file": "bios/sl31253.bin"
+        "file": "bios/sl31253.bin",
+        "group": "psu1"
+      },
+      {
+        "md5": "95d339631d867c8f1d15a5f2ec26069d",
+        "file": "bios/sl90025.bin",
+        "group": "psu1"
       },
       {
         "md5": "da98f4bb3242ab80d76629021bb27585",
         "file": "bios/sl31254.bin"
-      },
-      {
-        "md5": "95d339631d867c8f1d15a5f2ec26069d",
-        "file": "bios/sl90025.bin"
       }
     ]
   },
@@ -1214,11 +1228,13 @@
       },
       {
         "md5": "",
-        "file": "bios/crvision.zip"
+        "file": "bios/crvision.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/mame/hash/crvision.xml"
+        "file": "bios/mame/hash/crvision.xml",
+        "optional": true
       }
     ]
   },
@@ -1846,15 +1862,18 @@
     "biosFiles": [
       {
         "md5": "",
-        "file": "bios/lynx48k.zip"
+        "file": "bios/lynx48k.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/lynx96k.zip"
+        "file": "bios/lynx96k.zip",
+        "optional": true
       },
       {
         "md5": "",
-        "file": "bios/lynx128k.zip"
+        "file": "bios/lynx128k.zip",
+        "optional": true
       },
       {
         "md5": "",
@@ -2450,6 +2469,41 @@
       {
         "md5": "64a95a4a884cf4cc15a566b856603193",
         "file": "bios/eka2l1/data/roms/NEM-4/SYM.ROM"
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RH-29/SYM.ROM",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RM-84/SYM.ROM",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RM-320/SYM.ROM",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RM-409/SYM.ROM",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RM-588/SYM.ROM",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RAE-6/SYM.ROM",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/eka2l1/data/roms/RM-707/SYM.ROM",
+        "optional": true
       }
     ]
   },
@@ -2889,16 +2943,18 @@
     "name": "Super Cassette Vision",
     "biosFiles": [
       {
-        "md5": "",
-        "file": "bios/scv.zip"
-      },
-      {
         "md5": "635a978fd40db9a18ee44eff449fc126",
         "file": "bios/upd7801g.s01"
       },
       {
         "md5": "",
-        "file": "bios/mame/hash/scv.xml"
+        "file": "bios/scv.zip",
+        "optional": true
+      },
+      {
+        "md5": "",
+        "file": "bios/mame/hash/scv.xml",
+        "optional": true
       }
     ]
   },
@@ -3231,10 +3287,6 @@
       {
         "md5": "",
         "file": "bios/mame/hash/vsmilem_cart.xml"
-      },
-      {
-        "md5": "",
-        "file": "bios/mame/hash/vsmileb_cart.xml"
       }
     ]
   },

@@ -158,6 +158,9 @@ namespace EmulatorLauncher
             return bezel;
         }
 
+        // System Multi 32 games (harddunk, orunners, scross, titlef and their clones)
+        static readonly string[] multi32Games = { "harddunk", "orunners", "scross", "titlef" };
+
         /// <summary>
         /// Main method to get bezel information 
         /// </summary>
@@ -178,6 +181,11 @@ namespace EmulatorLauncher
                 overlaySystem = Path.Combine(Program.AppConfig.GetFullPath("home"), "decorations");
 
             string bezel = Directory.Exists(overlayUser) && !string.IsNullOrEmpty(Program.SystemConfig["bezel"]) ? Program.SystemConfig["bezel"] : "default";
+
+            // System Multi 32 games show two screens side by side (8:3): no bezel fits
+            string romName = Path.GetFileNameWithoutExtension(rom);
+            if (systemName == "system32" && Array.Exists(multi32Games, g => romName.StartsWith(g, StringComparison.OrdinalIgnoreCase)))
+                Program.SystemConfig["forceNoBezel"] = "1";
 
             if (Program.SystemConfig.isOptSet("forceNoBezel") && Program.SystemConfig.getOptBoolean("forceNoBezel"))
                 bezel = null;
@@ -227,8 +235,8 @@ namespace EmulatorLauncher
 
             string perGameSystem = systemName;
 
-            // Special case for FBNEO with TheBezelProject : Use mame decorations if installed
-            if (systemName == "fbneo" && bezel == "thebezelproject" && Directory.Exists(Path.Combine(overlayUser, bezel, "games", "mame")) && !Directory.Exists(Path.Combine(overlayUser, bezel, "games", "fbneo")))
+            // FBNeo and System 32 with TheBezelProject : use mame decorations if installed
+            if ((systemName == "fbneo" || systemName == "system32") && bezel == "thebezelproject" && Directory.Exists(Path.Combine(overlayUser, bezel, "games", "mame")) && !Directory.Exists(Path.Combine(overlayUser, bezel, "games", systemName)))
                 perGameSystem = "mame";
 
             string overlay_png_file = FindBezel(overlayUser, overlaySystem, bezel, systemName, Path.GetFileNameWithoutExtension(rom), perGameSystem, emulator);

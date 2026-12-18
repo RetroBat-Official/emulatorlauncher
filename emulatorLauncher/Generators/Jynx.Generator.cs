@@ -41,32 +41,15 @@ namespace EmulatorLauncher
                 }
             }
 
-            // Check BIOS files based on machine type
             string machineType = "0";
             if (SystemConfig.isOptSet("jynx_machine") && !string.IsNullOrEmpty(SystemConfig["jynx_machine"]))
                 machineType = SystemConfig["jynx_machine"];
 
-            if (machineType == "0")
-            {
-                string bios1 = Path.Combine(path, "lynx48-1.rom");
-                string bios2 = Path.Combine(path, "lynx48-2.rom");
-                if (!File.Exists(bios1) || !File.Exists(bios2))
-                    throw new ApplicationException("Machine Lynx48k has missing BIOS file(s) in 'emulators\\jynx' folder.");
-            }
-            else
-            {
-                string bios1 = Path.Combine(path, "lynx96-1.rom");
-                string bios2 = Path.Combine(path, "lynx96-2.rom");
-                if (!File.Exists(bios1) || !File.Exists(bios2) || !File.Exists(bios2))
-                    throw new ApplicationException("Machine Lynx96k has missing BIOS file(s) in 'emulators\\jynx' folder.");
-
-                if (machineType == "3")
-                {
-                    string scorpionBios = Path.Combine(path, "lynx96-3-scorpion.rom");
-                    if (!File.Exists(scorpionBios))
-                        throw new ApplicationException("Machine Lynx96k - scorpion has missing BIOS file in 'emulators\\jynx' folder.");
-                }
-            }
+            // Jynx loads all its ROM files at startup, whatever the machine type
+            string[] biosFiles = { "lynx48-1.rom", "lynx48-2.rom", "lynx96-1.rom", "lynx96-2.rom", "lynx96-3.rom", "lynx96-3-scorpion.rom" };
+            string[] missingBios = biosFiles.Where(f => !File.Exists(Path.Combine(path, f))).ToArray();
+            if (missingBios.Length > 0)
+                throw new ApplicationException("Jynx has missing BIOS file(s) in 'emulators\\jynx' folder: " + string.Join(", ", missingBios));
 
             _fullscreen = ShouldRunFullscreen() && !SystemConfig.getOptBoolean("jynx_fullscreen");
 

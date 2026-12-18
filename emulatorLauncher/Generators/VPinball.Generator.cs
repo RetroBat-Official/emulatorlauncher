@@ -54,13 +54,10 @@ namespace EmulatorLauncher
 
             _exe = exe;
             _processName = Path.GetFileNameWithoutExtension(exe);
-            _version = new Version(10, 0, 0, 0);
             _gamePath = Path.GetDirectoryName(rom);
 
-            // Get version from executable
-            var versionInfo = FileVersionInfo.GetVersionInfo(exe);
-            string versionString = versionInfo.FileMajorPart + "." + versionInfo.FileMinorPart + "." + versionInfo.FileBuildPart + "." + versionInfo.FilePrivatePart;
-            Version.TryParse(versionString, out _version);
+            // Get version from executable (10.9+ standalone build : no version resource)
+            _version = GetExeVersion(exe);
 
             // The core only selects the options displayed by EmulationStation, the executable decides
             if ((core == "vpinball-10.9") != (_version >= X9Version))
@@ -193,13 +190,17 @@ namespace EmulatorLauncher
 
             string args = string.Join(" ", commands.Select(a => a.Contains(" ") ? "\"" + a + "\"" : a).ToArray());
 
+            // 10.9+ standalone build : console executable, its console window must not be shown
+            bool standalone = x9 && IsStandaloneBuild(exe);
+
             return new ProcessStartInfo()
             {
                 FileName = exe,
                 Arguments = args,
                 // 10.9+ : the game window is the first window of the process, it must not start minimized
                 WindowStyle = _splash != null && !x9 ? ProcessWindowStyle.Minimized : ProcessWindowStyle.Normal,
-                UseShellExecute = true
+                UseShellExecute = !standalone,
+                CreateNoWindow = standalone
             };
         }
 

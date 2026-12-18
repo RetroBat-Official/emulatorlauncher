@@ -475,12 +475,12 @@ namespace EmulatorLauncher
 
         static readonly Regex supermodelNotAButton = new Regex(@"^Input(Start|Coin|Service|Test|Joy)", RegexOptions.IgnoreCase);
 
-        // Model 1 / 2 games : the fighting inputs of Supermodel are the game buttons 1 to 4
+        // Model 1 / 2 / System 32 games : the fighting inputs of Supermodel are the game buttons 1 to 4
         static readonly string[] supermodelGameButtons = new string[] { "InputPunch", "InputKick", "InputGuard", "InputEscape" };
 
         /// <summary>
         /// Controls of the game for Supermodel, from the supermodel.yml entry of the game (input names).
-        /// Model 1 / 2 games use the game button names of keisho_names.yml.
+        /// Model 1 / 2 games use the game button names of keisho_names.yml, System 32 games those of the MAME mapping file.
         /// </summary>
         private static List<GameControl> GetSupermodelGameControls(string system, string romName)
         {
@@ -488,7 +488,13 @@ namespace EmulatorLauncher
             if (mapping == null)
                 return null;
 
-            var names = system == "model3" ? null : GetControlNames("keisho_names.yml", entry);
+            bool system32 = system == "system32";
+
+            Dictionary<string, string> names = null;
+            if (system32)
+                names = GetMameButtonNames(romName);
+            else if (system != "model3")
+                names = GetControlNames("keisho_names.yml", entry);
 
             var ret = new List<GameControl>();
 
@@ -501,7 +507,13 @@ namespace EmulatorLauncher
                 string label = GetSupermodelLabel(key);
 
                 int gameButton = Array.IndexOf(supermodelGameButtons, key);
-                if (gameButton >= 0 && names != null)
+                if (gameButton >= 0 && system32)
+                {
+                    // Unnamed button : its number, not the Supermodel input name
+                    if (names == null || !names.TryGetValue("button" + (gameButton + 1), out label))
+                        label = "Button " + (gameButton + 1);
+                }
+                else if (gameButton >= 0 && names != null)
                 {
                     if (!names.TryGetValue("button" + (gameButton + 1), out label))
                         continue;
@@ -512,6 +524,31 @@ namespace EmulatorLauncher
                     if (supermodelToPad.TryGetValue(value.Trim(), out string pad))
                         AddControl(ret, pad, i, label);
                 }
+            }
+
+            return ret.Count > 0 ? ret : null;
+        }
+
+        /// <summary>
+        /// Player 1 game button names of the MAME mapping file (default layout), keyed button1 to buttonN.
+        /// Null when the game has no mapping file or no named button.
+        /// </summary>
+        private static Dictionary<string, string> GetMameButtonNames(string romName)
+        {
+            string mappingFile = Mame64Generator.GetGameMappingFile(romName);
+            if (mappingFile == null)
+                return null;
+
+            var layout = GameMapping.LoadGameFromXml(mappingFile)?.Layouts.FirstOrDefault(l => l.Type == "default");
+            if (layout == null)
+                return null;
+
+            var ret = new Dictionary<string, string>();
+            foreach (var button in layout.Buttons)
+            {
+                var m = Regex.Match(button.Type ?? "", @"^P1_BUTTON(\d+)$");
+                if (m.Success && (button.Player == null || button.Player == "1") && !string.IsNullOrEmpty(button.Function) && button.Function != button.Type)
+                    ret["button" + m.Groups[1].Value] = button.Function;
             }
 
             return ret.Count > 0 ? ret : null;

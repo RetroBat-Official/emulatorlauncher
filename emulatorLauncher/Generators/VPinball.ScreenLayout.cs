@@ -59,16 +59,10 @@ namespace EmulatorLauncher
 
         public bool HasBackglass { get { return BackglassScreen != null; } }
 
-        /// <summary>Table view used when TABLE VIEW is AUTO : 0 = desktop, 1 = cabinet, 2 = full single screen.</summary>
+        /// <summary>Table view used when TABLE VIEW is AUTO : 1 = cabinet, 0 = desktop or full single screen (when the table has one). 2 would force desktop.</summary>
         public int DefaultViewMode
         {
-            get
-            {
-                if (ScreenCount > 1)
-                    return 1;
-
-                return Playfield.Height > Playfield.Width ? 2 : 0;
-            }
+            get { return ScreenCount > 1 ? 1 : 0; }
         }
 
         private VPinballScreenLayout() { }

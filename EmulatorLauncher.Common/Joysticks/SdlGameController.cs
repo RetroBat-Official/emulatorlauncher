@@ -418,6 +418,9 @@ namespace EmulatorLauncher.Common.Joysticks
         public ushort ProductId { get; set; }
         public int PlayerSlot { get; set; } = -1;
         public int GamePadIndex { get; set; } = -1;
+        public SdlJoystickType JoystickType { get; set; }
+        public bool IsWheel { get { return JoystickType == SdlJoystickType.Wheel; } }
+        public bool IsController { get; set; } = true;  // false: keyboard/mouse extra interface, touchpad, too few buttons
 
         private const string SDL3_DLL = "SDL3.dll";
 
@@ -491,6 +494,50 @@ namespace EmulatorLauncher.Common.Joysticks
         // The returned string is freed with SDL_free
         [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr SDL_GetGamepadMappingForID(int instance_id);
+
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int SDL_GetJoystickTypeForID(int instance_id);
+
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr SDL_OpenJoystick(int instance_id);
+
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void SDL_CloseJoystick(IntPtr joystick);
+
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int SDL_GetNumJoystickButtons(IntPtr joystick);
+
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int SDL_GetNumJoystickAxes(IntPtr joystick);
+
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int SDL_GetNumJoystickHats(IntPtr joystick);
+
+        // SDL3 one (the static SDL class binds SDL2.dll)
+        [DllImport(SDL3_DLL, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void SDL_PumpEvents();
+
+        // Joysticks without gamepad mapping that are not controllers (same rule as xbased)
+        private static readonly string[] _notControllerWords = { "keyboard", "mouse", "system control", "consumer control", "touchpad", "trackpad", "wacom", "stylus" };
+
+        private static bool IsNotAController(int instance_id, string name)
+        {
+            string lowerName = (name ?? string.Empty).ToLowerInvariant();
+            if (_notControllerWords.Any(w => lowerName.Contains(w)))
+                return true;
+
+            IntPtr joystick = SDL_OpenJoystick(instance_id);
+            if (joystick == IntPtr.Zero)
+                return true;
+
+            int buttons = SDL_GetNumJoystickButtons(joystick);
+            int axes = SDL_GetNumJoystickAxes(joystick);
+            int hats = SDL_GetNumJoystickHats(joystick);
+            SDL_CloseJoystick(joystick);
+
+            // Dance mats and arcade panels have their directions as buttons (8 and more)
+            return buttons < 4 || (axes < 2 && hats < 1 && buttons < 8);
+        }
 
         private static List<Sdl3GameController> _controllers;
         private static Sdl3HintProfile _hintProfile = Sdl3HintProfile.RetroBat;
@@ -804,6 +851,11 @@ namespace EmulatorLauncher.Common.Joysticks
                             ushort vendorID = SDL_GetJoystickVendorForID(instance_id);
                             ushort productID = SDL_GetJoystickProductForID(instance_id);
                             bool isGamepad = SDL_IsGamepad(instance_id);
+                            var joystickType = (SdlJoystickType)SDL_GetJoystickTypeForID(instance_id);
+                            bool isController = isGamepad || joystickType == SdlJoystickType.Wheel || !IsNotAController(instance_id, name);
+                            if (!isController)
+                                SimpleLogger.Instance.Info("[Sdl3GameController] Not a controller: " + name);
+
                             // Raw inputs of the gamepad elements for the SDL3 driver of the device ("a:b0,leftx:a0,dpup:h0.1...")
                             string mapping = null;
                             if (isGamepad)
@@ -849,6 +901,8 @@ namespace EmulatorLauncher.Common.Joysticks
                                     ProductId = productID,
                                     GamePadIndex = gamePadIndex,
                                     Mapping = mapping,
+                                    JoystickType = joystickType,
+                                    IsController = isController,
                                 });
                             }
                             catch
@@ -866,6 +920,8 @@ namespace EmulatorLauncher.Common.Joysticks
                                     ProductId = productID,
                                     GamePadIndex = gamePadIndex,
                                     Mapping = mapping,
+                                    JoystickType = joystickType,
+                                    IsController = isController,
                                 });
                             }
                         }
@@ -939,6 +995,21 @@ namespace EmulatorLauncher.Common.Joysticks
 
             // Unknown emulator version: historical behavior of each profile
             return _hintProfile == Sdl3HintProfile.RetroBat || _hintProfile == Sdl3HintProfile.RetroBatSeparateJoyCons || _hintProfile == Sdl3HintProfile.Legacy;
+        }
+
+        // SDL_JoystickType (SDL3)
+        public enum SdlJoystickType
+        {
+            Unknown,
+            Gamepad,
+            Wheel,
+            ArcadeStick,
+            FlightStick,
+            DancePad,
+            Guitar,
+            DrumKit,
+            ArcadePad,
+            Throttle
         }
 
         public enum Sdl3HintProfile

@@ -17,15 +17,20 @@ namespace EmulatorLauncher
     {
         private ScreenShotsWatcher _sswatch;
         private LoadingForm _splash;
-        
+
         public static int JoystickValue(InputKey key, Controller c)
         {
             var a = c.GetDirectInputMapping(key);
+
+            // Without gamecontrollerdb.txt entry, the es_input.cfg names are used (x = north, y = west)
+            if ((c.dinputCtrl == null || c.dinputCtrl.ButtonMappings == null) && (key == InputKey.x || key == InputKey.y))
+                a = c.GetDirectInputMapping(key == InputKey.x ? InputKey.y : InputKey.x);
+
             if (a == null)
                 return -1;
 
             if (a.Type == "button")
-                return (int) a.Id;
+                return (int)a.Id;
 
             return -1;
         }

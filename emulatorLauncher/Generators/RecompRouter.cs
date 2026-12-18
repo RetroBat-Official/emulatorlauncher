@@ -91,16 +91,23 @@ namespace EmulatorLauncher
 
         /// <summary>
         /// Writes a .m3u pointing to the game executable, relative when the game is inside RetroBat so the folder can be moved.
-        /// An existing .m3u that still points to an executable is kept.
+        /// An existing .m3u that still points to an executable, or a .m3u renamed by the user for the same executable, is kept.
+        /// Returns the .m3u used for the game, null if it could not be written.
         /// </summary>
-        public static void WriteM3u(string m3uPath, string exe)
+        public static string WriteM3u(string m3uPath, string exe)
         {
             if (File.Exists(m3uPath))
             {
                 string arguments;
                 string existing = ResolveTarget(m3uPath, out arguments);
                 if (!string.IsNullOrEmpty(existing) && File.Exists(existing))
-                    return;
+                    return m3uPath;
+            }
+            else
+            {
+                string renamed = FindM3u(Path.GetDirectoryName(m3uPath), exe);
+                if (renamed != null)
+                    return renamed;
             }
 
             string target = exe;
@@ -108,8 +115,38 @@ namespace EmulatorLauncher
             if (IsInFolder(exe, retrobatPath))
                 target = FileTools.GetRelativePath(Path.GetDirectoryName(m3uPath).TrimEnd('\\') + "\\", exe);
 
-            try { File.WriteAllText(m3uPath, target); }
-            catch (Exception ex) { SimpleLogger.Instance.Warning("[Recomp] Unable to write " + m3uPath + ": " + ex.Message); }
+            try
+            {
+                File.WriteAllText(m3uPath, target);
+                return m3uPath;
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[Recomp] Unable to write " + m3uPath + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// .m3u of the folder pointing to this executable, whatever its name.
+        /// </summary>
+        private static string FindM3u(string folder, string exe)
+        {
+            try
+            {
+                string exePath = Path.GetFullPath(exe);
+
+                foreach (var file in Directory.GetFiles(folder, "*.m3u"))
+                {
+                    string arguments;
+                    string target = ResolveTarget(file, out arguments);
+                    if (!string.IsNullOrEmpty(target) && target.Equals(exePath, StringComparison.InvariantCultureIgnoreCase))
+                        return file;
+                }
+            }
+            catch { }
+
+            return null;
         }
 
         public static bool IsInFolder(string file, string folder)

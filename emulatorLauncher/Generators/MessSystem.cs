@@ -336,7 +336,7 @@ namespace EmulatorLauncher
             new MessSystem("scv"          ,"scv"      ,"cart"  ),           // Super Cassette Vision
             new MessSystem("astrocde"     ,"astrocde" ,"cart"  ),           // Bally Astrocade
             new MessSystem("astrocade"    ,"astrocde" ,"cart"  ),           // Bally Astrocade
-            new MessSystem("loopy"        ,"casloopy" ,"cart"  ),           // casio Loopy
+            new MessSystem("casloopy"     ,"casloopy" ,"cart"  ),           // casio Loopy
             new MessSystem("pv1000"       ,"pv1000"   ,"cart"  ),           // Casio PV-1000
             new MessSystem("gamecom"      ,"gamecom"  ,"cart1" ),           // GameCom
             new MessSystem("gp32"         ,"gp32"     ,"memc"  ),           // GamePark 32             
@@ -355,7 +355,6 @@ namespace EmulatorLauncher
             new MessSystem("pegasus"      ,"pegasusm"     , "rom1"  ),      // Amber Pegasus (memory expansion)
             new MessSystem("studio2"      ,"studio2"       , "cart"  ){ UseFileNameWithoutExtension = true },     // RCA Studio II
 
-            // NOT IN RETROBAT
             new MessSystem("x1"           ,"x1" , new MessRomType[] 
                     { 
                         new MessRomType("cart", new string[] { "bin", "rom" } ), 
@@ -544,6 +543,7 @@ namespace EmulatorLauncher
             new MessSystem("model1"       ,"%romname%",""      ),
             new MessSystem("model2"       ,"%romname%",""      ),
             new MessSystem("model3"       ,"%romname%",""      ),
+            new MessSystem("system32"     ,"%romname%",""      ),
             new MessSystem("zinc"         ,"%romname%",""      ),
             new MessSystem("psxarcade"    ,"%romname%",""      ),
             new MessSystem("hbmame"       ,"hbmame"   ,""      ),
@@ -836,9 +836,9 @@ namespace EmulatorLauncher
                         if (romMedia == "bbc_cass")
                         {
                             if (commandElement.Attribute("value").Value == "Load with *RUN")
-                                command = "*tape\\*RUN\\n";
+                                command = "*TAPE\\n*RUN\\n";
                         }
-                        else if (romMedia == "bbc_cass")
+                        else if (romMedia == "atom_cass")
                         {
                             if (commandElement.Attribute("value").Value.StartsWith("Load with"))
                             {
@@ -849,7 +849,10 @@ namespace EmulatorLauncher
                         else if (romMedia == "atom_flop")
                         {
                             if (commandElement.Attribute("value").Value.StartsWith("Load with *RUN"))
+                            {
                                 command = "*DOS\\n*DIR\\n" + commandElement.Attribute("value").Value.Substring(10) + "\\n";
+                                command = command.Replace("\"", "\\\"");
+                            }
                         }
                         else if (romMedia == "atom_rom")
                         {
