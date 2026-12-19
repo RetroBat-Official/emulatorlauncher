@@ -419,7 +419,7 @@ namespace EmulatorLauncher
                     if (fsMode == "0")
                         targetMode = "Windowed";
                     else if (fsMode == "2")
-                        targetMode = "Fullscreen";
+                        targetMode = displaymode.FieldOptions.Contains("Exclusive Fullscreen") ? "Exclusive Fullscreen" : "Fullscreen";
                     else
                         // Borderless when the game offers it (most compatible on Windows), exclusive fullscreen otherwise
                         targetMode = displaymode.FieldOptions.Contains("Fullscreen Windowed") ? "Fullscreen Windowed" : "Fullscreen";
@@ -1434,24 +1434,28 @@ namespace EmulatorLauncher
         /// </summary>
         private void WatchGameExit(WaitHandle emulatorClosed)
         {
+            var parents = new HashSet<int>();
             int[] children = new int[0];
             var idle = Stopwatch.StartNew();
             Stopwatch runTime = null;
             bool windowShown = false;
 
-            while (!emulatorClosed.WaitOne(1000))
+            try
             {
-                try
+                while (!emulatorClosed.WaitOne(1000))
                 {
-                    var ui = Process.GetProcessesByName("TeknoParrotUi").FirstOrDefault();
-                    if (ui == null)
+                    var uis = Process.GetProcessesByName("TeknoParrotUi");
+                    if (uis.Length == 0)
                         continue;
 
-                    // Query the children only when the known ones are gone
+                    // Query again only when the known processes are gone. A loader can exit before the game it started, so its own children count too
                     if (!children.Any(IsProcessRunning))
-                        children = ui.GetChildrenProcessIds();
+                    {
+                        parents.UnionWith(uis.Select(p => p.Id));
+                        children = parents.SelectMany(pid => ProcessExtensions.GetChildrenProcessIds(pid)).Distinct().ToArray();
+                        parents.UnionWith(children);
+                    }
 
-                    // cxbxr-ldr and some games are no longer children of TeknoParrotUi once started
                     if (children.Length > 0 || IsProcessRunning("cxbxr-ldr") || IsProcessRunning(_exename))
                     {
                         if (runTime == null)
@@ -1472,24 +1476,26 @@ namespace EmulatorLauncher
                         if (IsKillTaskInstalled())
                             RunKillTeknoParrotTask();
                         else
-                            ui.Kill();
+                            KillProcessTree("TeknoParrotUi");
 
-                        return;
+                        // Still there when it runs as administrator : show it instead
+                        if (emulatorClosed.WaitOne(3000))
+                            return;
                     }
 
-                    SimpleLogger.Instance.Warning("[WARNING] Game did not start, showing TeknoParrotUi window.");
+                    SimpleLogger.Instance.Warning("[WARNING] TeknoParrotUi is waiting without any game, showing its window.");
                     windowShown = true;
 
-                    if (ui.MainWindowHandle != IntPtr.Zero)
+                    foreach (var hWnd in uis.Select(p => p.MainWindowHandle).Where(h => h != IntPtr.Zero))
                     {
-                        User32.ShowWindow(ui.MainWindowHandle, SW.RESTORE);
-                        User32.ForceForegroundWindow(ui.MainWindowHandle);
+                        User32.ShowWindow(hWnd, SW.RESTORE);
+                        User32.ForceForegroundWindow(hWnd);
                     }
                 }
-                catch (Exception ex)
-                {
-                    SimpleLogger.Instance.Warning("[WARNING] TeknoParrotUi watcher : " + ex.Message);
-                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[WARNING] TeknoParrotUi watcher stopped : " + ex.Message);
             }
         }
 
