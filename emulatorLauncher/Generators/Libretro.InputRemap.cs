@@ -870,6 +870,15 @@ namespace EmulatorLauncher.Libretro
                 }
                 #endregion
 
+                #region pico8
+                // retro8 reads O on RetroPad A: put it on south like fake08 and PICO-8
+                if (core == "retro8")
+                {
+                    inputremap["input_player" + i + "_btn_a"] = "0";
+                    inputremap["input_player" + i + "_btn_b"] = "8";
+                }
+                #endregion
+
                 #region supracan
                 // V-Bear reads the RetroPad with the Super Nintendo layout, the Super A'Can pad has A south and X west
                 if (core == "v_bear")

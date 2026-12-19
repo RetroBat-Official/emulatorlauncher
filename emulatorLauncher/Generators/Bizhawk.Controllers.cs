@@ -1820,10 +1820,10 @@ namespace EmulatorLauncher
             { InputKey.down,            "Down"},
             { InputKey.left,            "Left" },
             { InputKey.right,           "Right"},
-            { InputKey.a,               "B" },
-            { InputKey.b,               "A" },
-            { InputKey.y,               "Y" },
-            { InputKey.x,               "X" }
+            { InputKey.a,               "A" },
+            { InputKey.b,               "B" },
+            { InputKey.y,               "X" },
+            { InputKey.x,               "Y" }
         };
 
         private static readonly InputKeyMapping vbMapping = new InputKeyMapping()

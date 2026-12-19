@@ -43,7 +43,7 @@ namespace EmulatorLauncher
 
             SetupSdl3(exe);
             SetupConfigurationEden(path, rom, fullscreen);
-            SetupCustomConfigs(path);
+            SetupCustomConfigs(path, rom);
 
             var commandArray = new List<string>();
 
@@ -381,8 +381,9 @@ namespace EmulatorLauncher
         /// <summary>
         /// Eden per-game config (user\config\custom\[title id].ini) overrides the RetroBat settings, controllers included (input profiles).
         /// Eden creates an empty one at each launch, so only files with real overrides are disabled for the session, unless 'eden_custom_config' is enabled.
+        /// Only the launched game when its title ID is known, else all games.
         /// </summary>
-        private void SetupCustomConfigs(string path)
+        private void SetupCustomConfigs(string path, string rom)
         {
             string customPath = Path.Combine(path, "user", "config", "custom");
             if (!Directory.Exists(customPath))
@@ -395,7 +396,16 @@ namespace EmulatorLauncher
             if (SystemConfig.getOptBoolean("eden_custom_config"))
                 return;
 
-            foreach (string file in Directory.GetFiles(customPath, "*.ini").Where(f => f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)))
+            // Eden names the file with the title ID of the game
+            var gameInfo = GameInfo.FromFile(rom, "switch");
+            if (gameInfo != null)
+                SimpleLogger.Instance.Info("[Generator] Game: " + gameInfo);
+
+            var files = gameInfo != null
+                ? new[] { Path.Combine(customPath, gameInfo.TitleId + ".ini") }.Where(File.Exists)
+                : Directory.GetFiles(customPath, "*.ini").Where(f => f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase));
+
+            foreach (string file in files)
             {
                 if (!HasCustomSettings(file))
                     continue;

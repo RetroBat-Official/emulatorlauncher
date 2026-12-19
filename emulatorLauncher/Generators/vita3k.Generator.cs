@@ -103,11 +103,12 @@ namespace EmulatorLauncher
             string ext = Path.GetExtension(rom).ToLowerInvariant();
             bool isPackage = ext == ".vpk" || ext == ".zip" || ext == ".psvita";
 
-            string gameID = GetGameTitleId(rom, ext);
-            if (string.IsNullOrEmpty(gameID))
+            var gameInfo = GameInfo.FromFile(rom, "psvita");
+            string gameID = gameInfo != null ? gameInfo.TitleId : null;
+            if (gameID == null)
                 SimpleLogger.Instance.Warning("[WARNING] No game title ID found for '" + rom + "'.");
             else
-                SimpleLogger.Instance.Info("[Generator] Game title ID: " + gameID);
+                SimpleLogger.Instance.Info("[Generator] Game: " + gameInfo);
 
             bool installed = !string.IsNullOrEmpty(gameID) && Directory.Exists(Path.Combine(_prefPath, "ux0", "app", gameID));
 
@@ -594,136 +595,6 @@ namespace EmulatorLauncher
                     SimpleLogger.Instance.Warning("[WARNING] Unable to install Vita3K firmware package '" + pup + "': " + ex.Message);
                 }
             }
-        }
-
-        /// <summary>
-        /// Get the title ID of the game (e.g. PCSE00000)
-        /// .m3u: first line of the file, folder: sce_sys\param.sfo, .vpk/.zip: [ID] in file name, then sce_sys/param.sfo inside the package
-        /// </summary>
-        private static string GetGameTitleId(string rom, string ext)
-        {
-            string titleId = null;
-
-            try
-            {
-                if (ext == ".m3u")
-                {
-                    titleId = File.ReadAllLines(rom)
-                        .Select(l => l.Trim())
-                        .FirstOrDefault(l => !string.IsNullOrEmpty(l) && !l.StartsWith("#"));
-                }
-                else if (Directory.Exists(rom))
-                {
-                    string sfo = Path.Combine(rom, "sce_sys", "param.sfo");
-                    if (File.Exists(sfo))
-                        titleId = GetTitleIdFromSfo(File.ReadAllBytes(sfo));
-                }
-            }
-            catch (Exception ex)
-            {
-                SimpleLogger.Instance.Warning("[WARNING] Unable to read title ID from '" + rom + "': " + ex.Message);
-            }
-
-            // Title ID between brackets in the file name, e.g. "Game [PCSE00000].vpk"
-            if (string.IsNullOrEmpty(titleId))
-            {
-                var match = Regex.Match(Path.GetFileName(rom.TrimEnd('\\', '/')), @"\[([A-Za-z0-9]{9})\]");
-                if (match.Success)
-                    titleId = match.Groups[1].Value;
-            }
-
-            // Last resort for packages: read sce_sys/param.sfo inside the archive
-            if (string.IsNullOrEmpty(titleId) && (ext == ".vpk" || ext == ".zip") && File.Exists(rom))
-                titleId = GetTitleIdFromArchive(rom);
-
-            return string.IsNullOrEmpty(titleId) ? null : titleId.Trim().ToUpperInvariant();
-        }
-
-        private static string GetTitleIdFromArchive(string archive)
-        {
-            string tempDir = Path.Combine(Path.GetTempPath(), "retrobat_vita3k_sfo");
-
-            try
-            {
-                using (var zip = Zip.Open(archive))
-                {
-                    if (zip == null)
-                        return null;
-
-                    // Shortest path = param.sfo of the game itself, not of an embedded content
-                    var entry = zip.Entries
-                        .Where(e => !e.IsDirectory && e.Filename.Replace('\\', '/').EndsWith("sce_sys/param.sfo", StringComparison.OrdinalIgnoreCase))
-                        .OrderBy(e => e.Filename.Length)
-                        .FirstOrDefault();
-
-                    if (entry == null)
-                        return null;
-
-                    entry.Extract(tempDir);
-
-                    string sfoFile = Path.Combine(tempDir, entry.Filename.Replace('/', '\\'));
-                    if (File.Exists(sfoFile))
-                        return GetTitleIdFromSfo(File.ReadAllBytes(sfoFile));
-                }
-            }
-            catch (Exception ex)
-            {
-                SimpleLogger.Instance.Warning("[WARNING] Unable to read param.sfo from '" + archive + "': " + ex.Message);
-            }
-            finally
-            {
-                try
-                {
-                    if (Directory.Exists(tempDir))
-                        Directory.Delete(tempDir, true);
-                }
-                catch { }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Read TITLE_ID from a PARAM.SFO buffer
-        /// Header: magic "\0PSF", version, key table offset, data table offset, entry count
-        /// Index entry (16 bytes): key offset (u16), data format (u16), data length (u32), data max length (u32), data offset (u32)
-        /// </summary>
-        private static string GetTitleIdFromSfo(byte[] data)
-        {
-            if (data == null || data.Length < 0x14 || data[0] != 0 || data[1] != 'P' || data[2] != 'S' || data[3] != 'F')
-                return null;
-
-            int keyTable = BitConverter.ToInt32(data, 0x08);
-            int dataTable = BitConverter.ToInt32(data, 0x0C);
-            int count = BitConverter.ToInt32(data, 0x10);
-
-            for (int i = 0; i < count; i++)
-            {
-                int entry = 0x14 + i * 0x10;
-                if (entry + 0x10 > data.Length)
-                    break;
-
-                int keyOffset = keyTable + BitConverter.ToUInt16(data, entry);
-                int dataLength = BitConverter.ToInt32(data, entry + 0x04);
-                int dataOffset = dataTable + BitConverter.ToInt32(data, entry + 0x0C);
-
-                if (keyOffset < 0 || keyOffset >= data.Length)
-                    continue;
-
-                int keyEnd = Array.IndexOf(data, (byte)0, keyOffset);
-                if (keyEnd < 0)
-                    continue;
-
-                if (Encoding.ASCII.GetString(data, keyOffset, keyEnd - keyOffset) != "TITLE_ID")
-                    continue;
-
-                if (dataOffset < 0 || dataLength < 0 || dataOffset + dataLength > data.Length)
-                    return null;
-
-                return Encoding.UTF8.GetString(data, dataOffset, dataLength).TrimEnd('\0').Trim();
-            }
-
-            return null;
         }
 
         /// <summary>

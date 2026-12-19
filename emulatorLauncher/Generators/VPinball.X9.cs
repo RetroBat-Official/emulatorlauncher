@@ -337,6 +337,12 @@ namespace EmulatorLauncher
                 if (pad != null)
                     mapping += " | " + pad;
 
+                // Flippers : L1 / R1 and L2 / R2
+                string trigger = action[2] == "l1" ? "l2" : (action[2] == "r1" ? "r2" : null);
+                pad = device != null && trigger != null ? GetPadBindingX9(sdl3, device, trigger) : null;
+                if (pad != null)
+                    mapping += " | " + pad;
+
                 ini.WriteValue("Input", "Mapping." + action[0], mapping);
             }
 

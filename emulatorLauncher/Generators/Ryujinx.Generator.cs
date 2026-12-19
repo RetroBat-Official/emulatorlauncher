@@ -92,8 +92,17 @@ namespace EmulatorLauncher
                 try { File.Delete(jsonFiletoDelete); } catch { }
 
             SetupConfiguration(setupPath, path);
-            ConfigureUpdatesAndDlc(setupPath, rom);
-            SetupCustomConfigs(setupPath);
+
+            // Base title ID of the game (0 if unknown): updates, DLC and per-game config of this game only
+            ulong gameBase;
+            var gameInfo = GameInfo.FromFile(rom, "switch");
+            if (gameInfo != null && SwitchReader.TryParseTitleId(gameInfo.TitleId, out gameBase))
+                SimpleLogger.Instance.Info("[Generator] Game: " + gameInfo);
+            else
+                gameBase = 0;
+
+            ConfigureUpdatesAndDlc(setupPath, gameBase);
+            SetupCustomConfigs(setupPath, gameBase);
 
             var commandArray = new List<string>();
 
@@ -381,16 +390,18 @@ namespace EmulatorLauncher
 
         /// <summary>
         /// Ryujinx per-game config (games\[id]\Config.json, saved in the Ryujinx interface) overrides the RetroBat settings, controllers included.
-        /// Disabled for the session (renamed) unless 'ryujinx_custom_config' is enabled, restored at exit.
+        /// Disabled for the session (renamed) unless 'ryujinx_custom_config' is enabled, restored at exit. Only the launched game when its title ID is known, else all games.
         /// A backup left by a crash is restored at the next launch with the updates and DLC backups.
         /// </summary>
-        private void SetupCustomConfigs(string setupPath)
+        private void SetupCustomConfigs(string setupPath, ulong gameBase)
         {
             string gamesPath = Path.Combine(setupPath, "games");
             if (SystemConfig.getOptBoolean("ryujinx_custom_config") || !Directory.Exists(gamesPath))
                 return;
 
-            foreach (string dir in Directory.GetDirectories(gamesPath))
+            var dirs = gameBase != 0 ? new[] { Path.Combine(gamesPath, gameBase.ToString("x16")) } : Directory.GetDirectories(gamesPath);
+
+            foreach (string dir in dirs)
             {
                 string file = Path.Combine(dir, "Config.json");
                 if (!File.Exists(file))

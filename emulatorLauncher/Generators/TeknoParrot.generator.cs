@@ -180,6 +180,8 @@ namespace EmulatorLauncher
             if (!File.Exists(exe))
                 return null;
 
+            DetectUIVersion(path, exe);
+
             if (core == "triforce")
                 _triforce = true;
             else if (core == "pcsx2x6")
@@ -405,6 +407,11 @@ namespace EmulatorLauncher
                 if (borderLess != null)
                     borderLess.FieldValue = fsMode == "1" ? "1" : "0";
 
+                // TeknoParrot built-in emulators (CPS, MVS, System 32...)
+                var windowMode = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "Window Mode");
+                if (windowMode != null)
+                    windowMode.FieldValue = fsMode == "0" ? "Windowed" : "Fullscreen";
+
                 var displaymode = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "DisplayMode");
                 if (displaymode != null && displaymode.FieldOptions != null)
                 {
@@ -412,7 +419,7 @@ namespace EmulatorLauncher
                     if (fsMode == "0")
                         targetMode = "Windowed";
                     else if (fsMode == "2")
-                        targetMode = "Fullscreen";
+                        targetMode = displaymode.FieldOptions.Contains("Exclusive Fullscreen") ? "Exclusive Fullscreen" : "Fullscreen";
                     else
                         // Borderless when the game offers it (most compatible on Windows), exclusive fullscreen otherwise
                         targetMode = displaymode.FieldOptions.Contains("Fullscreen Windowed") ? "Fullscreen Windowed" : "Fullscreen";
@@ -1421,6 +1428,92 @@ namespace EmulatorLauncher
             });
         }
 
+        /// <summary>
+        /// TeknoParrotUi 2.x stays open, minimized, when a game ends with an error code (the classic UI always closes).
+        /// Close it once the game is gone, or show it when the game did not start so the user can read the error.
+        /// </summary>
+        private void WatchGameExit(WaitHandle emulatorClosed)
+        {
+            var parents = new HashSet<int>();
+            int[] children = new int[0];
+            var idle = Stopwatch.StartNew();
+            Stopwatch runTime = null;
+            bool windowShown = false;
+
+            try
+            {
+                while (!emulatorClosed.WaitOne(1000))
+                {
+                    var uis = Process.GetProcessesByName("TeknoParrotUi");
+                    if (uis.Length == 0)
+                        continue;
+
+                    // Query again only when the known processes are gone. A loader can exit before the game it started, so its own children count too
+                    if (!children.Any(IsProcessRunning))
+                    {
+                        parents.UnionWith(uis.Select(p => p.Id));
+                        children = parents.SelectMany(pid => ProcessExtensions.GetChildrenProcessIds(pid)).Distinct().ToArray();
+                        parents.UnionWith(children);
+                    }
+
+                    if (children.Length > 0 || IsProcessRunning("cxbxr-ldr") || IsProcessRunning(_exename))
+                    {
+                        if (runTime == null)
+                            runTime = Stopwatch.StartNew();
+
+                        windowShown = false;
+                        idle.Restart();
+                        continue;
+                    }
+
+                    if (windowShown || idle.Elapsed.TotalSeconds < (runTime == null ? 30 : 5))
+                        continue;
+
+                    if (runTime != null && runTime.Elapsed.TotalSeconds > 20)
+                    {
+                        SimpleLogger.Instance.Info("[INFO] Game closed but TeknoParrotUi is still open, closing it.");
+
+                        if (IsKillTaskInstalled())
+                            RunKillTeknoParrotTask();
+                        else
+                            KillProcessTree("TeknoParrotUi");
+
+                        // Still there when it runs as administrator : show it instead
+                        if (emulatorClosed.WaitOne(3000))
+                            return;
+                    }
+
+                    SimpleLogger.Instance.Warning("[WARNING] TeknoParrotUi is waiting without any game, showing its window.");
+                    windowShown = true;
+
+                    foreach (var hWnd in uis.Select(p => p.MainWindowHandle).Where(h => h != IntPtr.Zero))
+                    {
+                        User32.ShowWindow(hWnd, SW.RESTORE);
+                        User32.ForceForegroundWindow(hWnd);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[WARNING] TeknoParrotUi watcher stopped : " + ex.Message);
+            }
+        }
+
+        private static bool IsProcessRunning(int pid)
+        {
+            try
+            {
+                using (Process.GetProcessById(pid))
+                    return true;
+            }
+            catch { return false; }
+        }
+
+        private static bool IsProcessRunning(string processName)
+        {
+            return !string.IsNullOrEmpty(processName) && Process.GetProcessesByName(processName).Length > 0;
+        }
+
         public override int RunAndWait(ProcessStartInfo path)
         {
             FakeBezelFrm bezel = null;
@@ -1447,7 +1540,21 @@ namespace EmulatorLauncher
                 return 0;
             }
 
-            base.RunAndWait(path);
+            using (var emulatorClosed = new ManualResetEvent(false))
+            {
+                Thread watcher = null;
+
+                if (IsSdl3UI)
+                {
+                    watcher = new Thread(() => WatchGameExit(emulatorClosed)) { IsBackground = true };
+                    watcher.Start();
+                }
+
+                base.RunAndWait(path);
+
+                emulatorClosed.Set();
+                watcher?.Join();
+            }
 
             bezel?.Dispose();
 
