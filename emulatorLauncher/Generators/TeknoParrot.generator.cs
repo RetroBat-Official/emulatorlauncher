@@ -180,6 +180,8 @@ namespace EmulatorLauncher
             if (!File.Exists(exe))
                 return null;
 
+            DetectUIVersion(path, exe);
+
             if (core == "triforce")
                 _triforce = true;
             else if (core == "pcsx2x6")

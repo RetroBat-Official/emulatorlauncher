@@ -17,12 +17,21 @@ namespace EmulatorLauncher
             SimpleLogger.Instance.Info("[INFO] Check if Wheel configuration is required.");
 
             if (ConfigureTPWheels(userProfile, rom))
+            {
+                if (IsSdl3UI)
+                    ConvertWheelToSdl3(userProfile);
+
+                SaveInputBindings(userProfile);
                 return;
+            }
 
             SimpleLogger.Instance.Info("[INFO] Check if Gun configuration is required.");
 
             if (ConfigureTPGuns(userProfile, rom))
+            {
+                SaveInputBindings(userProfile);
                 return;
+            }
 
             if (Program.SystemConfig.isOptSet("disableautocontrollers") && Program.SystemConfig["disableautocontrollers"] == "1")
             {
@@ -117,6 +126,10 @@ namespace EmulatorLauncher
 
             // Mapping must follow the API used by TeknoParrot: DirectInput when the profile has no "Input API" field, both APIs for MergedInput
             bool useXInput = inputAPI == null ? false : inputAPI.FieldValue == "MergedInput" ? xInput : inputAPI.FieldValue == "XInput";
+
+            // TeknoParrotUI 2.x reads every controller with SDL3, whatever the "Input API" value
+            if (IsSdl3UI)
+                useXInput = true;
 
             // Look for number of players based on string search in userprofile file (Px, Player x)
             playerNumber = GetNumberOfPlayers(userProfile);
@@ -392,10 +405,18 @@ namespace EmulatorLauncher
                     break;
                 }
             }
+
+            SaveInputBindings(userProfile);
         }
 
         private static void ImportXInputButton(GameProfile userProfile, Controller ctl, InputKey key, string special = "no", params InputMapping[] mapping)
         {
+            if (IsSdl3UI)
+            {
+                ImportSdl3Button(userProfile, ctl, key, mapping);
+                return;
+            }
+
             InputConfig c = ctl.Config;
 
             var start = userProfile.JoystickButtons.FirstOrDefault(j => !j.HideWithXInput && mapping.Contains(j.InputMapping));
@@ -520,6 +541,12 @@ namespace EmulatorLauncher
 
         private static void ImportDirectInputButton(GameProfile userProfile, Controller ctrl, InputKey key, params InputMapping[] mapping)
         {
+            if (IsSdl3UI)
+            {
+                ImportSdl3Button(userProfile, ctrl, key, mapping);
+                return;
+            }
+
             var info = ctrl.DirectInput;
             if (info == null)
                 return;

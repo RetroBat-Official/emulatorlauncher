@@ -266,7 +266,16 @@ namespace TeknoParrotUi.Common
         TPSystem5,
         TPSystem6,
         TPSystem7,
-        TPSystem8
+        TPSystem8,
+        P1Keyboard,
+        P2Keyboard,
+        P3Trackball,
+        ChatPushToTalk,
+        ChatVoiceMode,
+        ChatQuick1,
+        ChatQuick2,
+        ChatQuick3,
+        ChatQuick4
     }
 
     public enum AnalogType
@@ -380,6 +389,25 @@ namespace TeknoParrotUi.Common
         public bool IsButton { get; set; }
         public int ButtonIndex { get; set; }
         public int XInputIndex { get; set; }
+
+        // TeknoParrotUI 2.x : raw SDL3 input, for devices without gamepad layout (not written for the classic UI)
+        public SdlControlKind SdlControl { get; set; }
+        public int SdlControlIndex { get; set; }
+        public int SdlDirection { get; set; }
+        public bool? SdlAxisFullRange { get; set; }
+
+        public bool ShouldSerializeSdlControl() { return SdlControl != SdlControlKind.None; }
+        public bool ShouldSerializeSdlControlIndex() { return SdlControl != SdlControlKind.None; }
+        public bool ShouldSerializeSdlDirection() { return SdlControl != SdlControlKind.None; }
+        public bool ShouldSerializeSdlAxisFullRange() { return SdlAxisFullRange.HasValue; }
+    }
+
+    public enum SdlControlKind
+    {
+        None,
+        Button,
+        Axis,
+        Hat
     }
 
     public class RawInputButton
