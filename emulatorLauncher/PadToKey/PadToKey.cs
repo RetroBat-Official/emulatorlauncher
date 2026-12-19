@@ -119,6 +119,26 @@ namespace EmulatorLauncher.PadToKeyboard
             return mapping;
         }
 
+        /// <summary>
+        /// Keys of Visual Pinball and Future Pinball for the inputs they can't read on a controller :
+        /// L2 / R2 = flippers (left / right Shift), right stick down = plunger (Enter). Keys set in a padtokey profile are kept.
+        /// </summary>
+        public static void AddPinballKeys(PadToKey mapping, string processName, bool stickPlunger)
+        {
+            PadToKeyApp app = mapping != null ? mapping[processName] : null;
+            if (app == null)
+                return;
+
+            if (app[InputKey.l2] == null)
+                app.Input.Add(new PadToKeyInput() { Name = InputKey.l2, Code = "KEY_LEFTSHIFT" });
+
+            if (app[InputKey.r2] == null)
+                app.Input.Add(new PadToKeyInput() { Name = InputKey.r2, Code = "KEY_RIGHTSHIFT" });
+
+            if (stickPlunger && app[InputKey.joystick2down] == null)
+                app.Input.Add(new PadToKeyInput() { Name = InputKey.joystick2down, Code = "KEY_ENTER" });
+        }
+
         private List<PadToKeyApp> _applications;
     }
 

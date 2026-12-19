@@ -85,7 +85,7 @@ namespace EmulatorLauncher
                 }
                 else
                 {
-                    ini.WriteValue("Player", "PlungerAxis", "6");           // R2
+                    ini.WriteValue("Player", "PlungerAxis", "5");           // Right stick vertical
                     ini.WriteValue("Player", "ReversePlungerAxis", "0");
                     ini.WriteValue("Player", "LRAxis", "1");                // Left stick horizontal
                     ini.WriteValue("Player", "LRAxisFlip", "0");
@@ -118,17 +118,7 @@ namespace EmulatorLauncher
                 }
                 else
                 {
-                    string plungerAxis = getDinputID(dinputController.ButtonMappings, "righttrigger", isXinput);
-                    if (plungerAxis.Split('_').Length > 1)
-                    {
-                        ini.WriteValue("Player", "PlungerAxis", plungerAxis.Split('_')[0]);
-                        ini.WriteValue("Player", "ReversePlungerAxis", plungerAxis.Split('_')[1]);
-                    }
-                    else
-                    {
-                        ini.WriteValue("Player", "PlungerAxis", plungerAxis);
-                        ini.WriteValue("Player", "ReversePlungerAxis", isXinput ? "1" : "0");
-                    }
+                    WritePlungerAxis(ini, controller, getDinputID(dinputController.ButtonMappings, "righty", isXinput));     // Right stick vertical
 
                     ini.WriteValue("Player", "LRAxis", getDinputID(dinputController.ButtonMappings, "leftx", isXinput)); // Left stick horizontal
                     ini.WriteValue("Player", "LRAxisFlip", "0");
@@ -160,17 +150,7 @@ namespace EmulatorLauncher
                 }
                 else
                 {
-                    string plungerAxis = getButtonID(controller, InputKey.r2, isXinput);
-                    if (plungerAxis.Split('_').Length > 1)
-                    {
-                        ini.WriteValue("Player", "PlungerAxis", plungerAxis.Split('_')[0]);
-                        ini.WriteValue("Player", "ReversePlungerAxis", plungerAxis.Split('_')[1]);
-                    }
-                    else
-                    {
-                        ini.WriteValue("Player", "PlungerAxis", plungerAxis);
-                        ini.WriteValue("Player", "ReversePlungerAxis", isXinput ? "1" : "0");
-                    }
+                    WritePlungerAxis(ini, controller, getButtonID(controller, InputKey.joystick2up, isXinput));     // Right stick vertical
 
                     ini.WriteValue("Player", "LRAxis", getButtonID(controller, InputKey.leftanalogleft, isXinput));
                     ini.WriteValue("Player", "LRAxisFlip", "0");
@@ -196,6 +176,42 @@ namespace EmulatorLauncher
             BindIniFeature(ini, "Player", "RumbleMode", "vp_rumble", "3");
         }
 
+        /// <summary>
+        /// Plunger on the right stick (pulled down). VPX wants the DirectInput axis : 1 X, 2 Y, 3 Z, 4 Rx, 5 Ry, 6 Rz, 7-8 sliders.
+        /// </summary>
+        /// <param name="axis">Rank of the axis among those of the controller (from 1), followed by "_1" when inverted</param>
+        private void WritePlungerAxis(IniFile ini, Controller controller, string axis)
+        {
+            string[] parts = axis.Split('_');
+            int rank = parts[0].ToInteger();
+            int plungerAxis = rank;
+
+            // The rank skips the axes that the controller does not have (X, Y, Z, Rz pads : the 4th axis is Rz, not Rx)
+            try
+            {
+                bool[] slots = controller.DirectInput != null ? controller.DirectInput.GetAxisSlots() : null;
+                if (slots != null && rank > 0)
+                {
+                    int count = 0;
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        if (slots[i] && ++count == rank)
+                        {
+                            plungerAxis = i + 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[Generator] Unable to read the DirectInput axes : " + ex.Message);
+            }
+
+            ini.WriteValue("Player", "PlungerAxis", plungerAxis.ToString());
+            ini.WriteValue("Player", "ReversePlungerAxis", parts.Length > 1 ? "1" : "0");
+        }
+
         private SdlToDirectInput getDInputController(Controller ctrl)
         {
             string gamecontrollerDB = Path.Combine(Program.AppConfig.GetFullPath("tools"), "gamecontrollerdb.txt");
@@ -219,11 +235,6 @@ namespace EmulatorLauncher
                 return "0";
 
             bool inverted = false;
-            if (isXinput && key == "righttrigger")
-            {
-                key = "lefttrigger";
-                inverted = true;
-            }
 
             string button = mapping[key];
 
@@ -269,11 +280,6 @@ namespace EmulatorLauncher
                 return "0";
 
             bool inverted = false;
-
-            if (isXinput && key == InputKey.r2)
-            {
-                return "3_1";
-            }
 
             var input = c.Config[key];
             if (input != null)

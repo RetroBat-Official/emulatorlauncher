@@ -309,7 +309,14 @@ namespace EmulatorLauncher
                 if (fploaderMapping != null && fpinballMapping != null)
                     fpinballMapping.Input.AddRange(fploaderMapping.Input);
             }
-            return PadToKey.AddOrUpdateKeyMapping(mapping, "future pinball", InputKey.hotkey | InputKey.r3, "(%{PRTSC})");
+
+            mapping = PadToKey.AddOrUpdateKeyMapping(mapping, "future pinball", InputKey.hotkey | InputKey.r3, "(%{PRTSC})");
+
+            // Future Pinball only reads buttons and the X / Y / Z axes : triggers and right stick are sent as keys
+            if (!SystemConfig.getOptBoolean("disableautocontrollers"))
+                PadToKey.AddPinballKeys(mapping, "future pinball", true);
+
+            return mapping;
         }
 
         public override int RunAndWait(ProcessStartInfo path)

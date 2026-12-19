@@ -750,7 +750,14 @@ namespace EmulatorLauncher
             else
                 mapping = PadToKey.AddOrUpdateKeyMapping(mapping, _processName, InputKey.hotkey | InputKey.start, "(%{CLOSE})");
 
-            return PadToKey.AddOrUpdateKeyMapping(mapping, _processName, InputKey.hotkey | InputKey.r3, () => SaveScreenshot());
+            mapping = PadToKey.AddOrUpdateKeyMapping(mapping, _processName, InputKey.hotkey | InputKey.r3, () => SaveScreenshot());
+
+            // Triggers are not buttons for VPX 10.8, they are sent as keys. 10.9+ reads them itself, except with PAD2KEY
+            bool pad2key = SystemConfig["vp_inputdriver"] == "pad2key";
+            if ((pad2key || _version < X9Version) && !SystemConfig.getOptBoolean("disableautocontrollers"))
+                PadToKey.AddPinballKeys(mapping, _processName, pad2key && !SystemConfig.getOptBoolean("nouse_joyaxis"));
+
+            return mapping;
         }
 
         private void ExitVPinball()
