@@ -407,6 +407,11 @@ namespace EmulatorLauncher
                 if (borderLess != null)
                     borderLess.FieldValue = fsMode == "1" ? "1" : "0";
 
+                // TeknoParrot built-in emulators (CPS, MVS, System 32...)
+                var windowMode = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "Window Mode");
+                if (windowMode != null)
+                    windowMode.FieldValue = fsMode == "0" ? "Windowed" : "Fullscreen";
+
                 var displaymode = userProfile.ConfigValues.FirstOrDefault(c => c.FieldName == "DisplayMode");
                 if (displaymode != null && displaymode.FieldOptions != null)
                 {
@@ -1423,6 +1428,86 @@ namespace EmulatorLauncher
             });
         }
 
+        /// <summary>
+        /// TeknoParrotUi 2.x stays open, minimized, when a game ends with an error code (the classic UI always closes).
+        /// Close it once the game is gone, or show it when the game did not start so the user can read the error.
+        /// </summary>
+        private void WatchGameExit(WaitHandle emulatorClosed)
+        {
+            int[] children = new int[0];
+            var idle = Stopwatch.StartNew();
+            Stopwatch runTime = null;
+            bool windowShown = false;
+
+            while (!emulatorClosed.WaitOne(1000))
+            {
+                try
+                {
+                    var ui = Process.GetProcessesByName("TeknoParrotUi").FirstOrDefault();
+                    if (ui == null)
+                        continue;
+
+                    // Query the children only when the known ones are gone
+                    if (!children.Any(IsProcessRunning))
+                        children = ui.GetChildrenProcessIds();
+
+                    // cxbxr-ldr and some games are no longer children of TeknoParrotUi once started
+                    if (children.Length > 0 || IsProcessRunning("cxbxr-ldr") || IsProcessRunning(_exename))
+                    {
+                        if (runTime == null)
+                            runTime = Stopwatch.StartNew();
+
+                        windowShown = false;
+                        idle.Restart();
+                        continue;
+                    }
+
+                    if (windowShown || idle.Elapsed.TotalSeconds < (runTime == null ? 30 : 5))
+                        continue;
+
+                    if (runTime != null && runTime.Elapsed.TotalSeconds > 20)
+                    {
+                        SimpleLogger.Instance.Info("[INFO] Game closed but TeknoParrotUi is still open, closing it.");
+
+                        if (IsKillTaskInstalled())
+                            RunKillTeknoParrotTask();
+                        else
+                            ui.Kill();
+
+                        return;
+                    }
+
+                    SimpleLogger.Instance.Warning("[WARNING] Game did not start, showing TeknoParrotUi window.");
+                    windowShown = true;
+
+                    if (ui.MainWindowHandle != IntPtr.Zero)
+                    {
+                        User32.ShowWindow(ui.MainWindowHandle, SW.RESTORE);
+                        User32.ForceForegroundWindow(ui.MainWindowHandle);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    SimpleLogger.Instance.Warning("[WARNING] TeknoParrotUi watcher : " + ex.Message);
+                }
+            }
+        }
+
+        private static bool IsProcessRunning(int pid)
+        {
+            try
+            {
+                using (Process.GetProcessById(pid))
+                    return true;
+            }
+            catch { return false; }
+        }
+
+        private static bool IsProcessRunning(string processName)
+        {
+            return !string.IsNullOrEmpty(processName) && Process.GetProcessesByName(processName).Length > 0;
+        }
+
         public override int RunAndWait(ProcessStartInfo path)
         {
             FakeBezelFrm bezel = null;
@@ -1449,7 +1534,21 @@ namespace EmulatorLauncher
                 return 0;
             }
 
-            base.RunAndWait(path);
+            using (var emulatorClosed = new ManualResetEvent(false))
+            {
+                Thread watcher = null;
+
+                if (IsSdl3UI)
+                {
+                    watcher = new Thread(() => WatchGameExit(emulatorClosed)) { IsBackground = true };
+                    watcher.Start();
+                }
+
+                base.RunAndWait(path);
+
+                emulatorClosed.Set();
+                watcher?.Join();
+            }
 
             bezel?.Dispose();
 
