@@ -537,13 +537,13 @@ namespace EmulatorLauncher
                         _fullscreen = false;
                     }
 
-                    // Get gameID and game Name and log it
-                    string gameID = "";
-                    string gameName = "";
-                    string region = "";
+                    // Get game ID, name and region from the file (DolphinTool as fallback) and log them
+                    var gameInfo = GameInfo.FromFile(rom, system) ?? GameInfo.FromDolphinTool(rom, Path.Combine(path, "DolphinTool.exe"), GetDolphinToolPath());
+                    string gameID = gameInfo != null ? gameInfo.TitleId : null;
+                    string region = gameInfo != null ? gameInfo.Region : null;
 
-                    if (GetGameInformation(rom, path, out gameID, out gameName, out region))
-                        SimpleLogger.Instance.Info("[INFO] Game: " + gameID + ", name: " + gameName + ", region : " + region);
+                    if (gameInfo != null)
+                        SimpleLogger.Instance.Info("[INFO] Game: " + gameInfo);
                     else
                         SimpleLogger.Instance.Info("[WARNING] Unable to get GameID for current game");
 
@@ -784,8 +784,18 @@ namespace EmulatorLauncher
                         if (!_crediar)
                             CopySegaBoot(path);
                     }
-                    else if (ini.GetValue("Core", "SerialPort1") == "6")
-                        ini.WriteValue("Core", "SerialPort1", "255");
+                    else
+                    {
+                        // Remove Triforce hardware left by a previous Triforce game (Dolphin defaults)
+                        if (ini.GetValue("Core", "SerialPort1") == "6")
+                            ini.WriteValue("Core", "SerialPort1", "255");
+
+                        for (int i = 0; i < 4; i++)
+                        {
+                            if (ini.GetValue("Core", "SIDevice" + i) == "11")
+                                ini.WriteValue("Core", "SIDevice" + i, i == 0 ? "6" : "0");
+                        }
+                    }
 
                     // Bluetooth passthrough
                     BindBoolIniFeature(ini, "BluetoothPassthrough", "Enabled", "dolphin_bt_pass", "True", "False");

@@ -1921,84 +1921,19 @@ namespace EmulatorLauncher.Libretro
             { }
         }
 
-        private static bool DolphinGetGameInformation(string rom, out string gameID, out string gameName, out string region)
-        {
-            gameID = null;
-            gameName = null;
-            region = null;
-            bool found = false;
-
-            try
-            {
-                string dolphinTool = Path.Combine(Program.AppConfig.GetFullPath("bios"), "dolphin-emu", "DolphinTool.exe");
-
-                if (!File.Exists(dolphinTool))
-                    dolphinTool = Path.Combine(Program.AppConfig.GetFullPath("dolphin-emu"), "DolphinTool.exe");
-                if (!File.Exists(dolphinTool))
-                    return false;
-
-                var output = ProcessExtensions.RunWithOutput(dolphinTool, "header -i " + "\"" + rom + "\"");
-
-                foreach (string line in output.Split('\n'))
-                {
-                    if (line.StartsWith("Internal Name:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        gameName = line.Split(':')[1].Trim();
-                    }
-
-                    if (line.StartsWith("Game ID:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        gameID = line.Split(':')[1].Trim();
-
-                        if (!string.IsNullOrEmpty(gameID) && gameID.Length > 3)
-                        {
-                            char regionCode = gameID[3];
-
-                            switch (regionCode)
-                            {
-                                case 'E':
-                                    region = "USA";
-                                    break;
-                                case 'P':
-                                case 'D':
-                                case 'F':
-                                case 'I':
-                                case 'S':
-                                case 'R':
-                                    region = "EUR";
-                                    break;
-                                case 'J':
-                                case 'K':
-                                case 'T':
-                                case 'A':
-                                    region = "JAP";
-                                    break;
-                            }
-                            ;
-                        }
-
-                        found = true;
-                    }
-                }
-            }
-
-            catch { return false; }
-
-            return found;
-        }
-
         private void ConfigureDolphin(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
         {
             if (core != "dolphin")
                 return;
 
             string rom = SystemConfig["rom"];
-            string gameID = "";
-            string gameName = "";
-            string region = "";
+            var gameInfo = GameInfo.FromFile(rom, system) ?? GameInfo.FromDolphinTool(rom,
+                Path.Combine(AppConfig.GetFullPath("bios"), "dolphin-emu", "DolphinTool.exe"),
+                Path.Combine(AppConfig.GetFullPath("dolphin-emu"), "DolphinTool.exe"));
+            string gameID = gameInfo != null ? gameInfo.TitleId : null;
 
-            if (rom != null && DolphinGetGameInformation(rom, out gameID, out gameName, out region))
-                SimpleLogger.Instance.Info("[INFO] Game: " + gameID + ", name: " + gameName + ", region : " + region);
+            if (gameInfo != null)
+                SimpleLogger.Instance.Info("[INFO] Game: " + gameInfo);
             else
                 SimpleLogger.Instance.Info("[WARNING] Unable to get GameID for current game");
 
