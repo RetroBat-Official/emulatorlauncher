@@ -1010,48 +1010,38 @@ namespace EmulatorLauncher.Libretro
 
         private void EnsureJavaIfNeeded(string core)
         {
-            // For j2me, check if java is installed
-            if (core != null && core == "freej2me")
+            // FreeJ2ME starts its Java app with javaw from the PATH
+            if (core != "freej2me")
+                return;
+
+            bool javaFound = false;
+
+            try
             {
-                try
+                ProcessStartInfo psi = new ProcessStartInfo
                 {
-                    ProcessStartInfo psi = new ProcessStartInfo
+                    FileName = "java",
+                    Arguments = "-version",
+                    RedirectStandardError = true, // Java outputs version info to stderr
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                using (Process process = Process.Start(psi))
+                {
+                    string output = process.StandardError.ReadToEnd();
+                    if (!string.IsNullOrEmpty(output))
                     {
-                        FileName = "java",
-                        Arguments = "-version",
-                        RedirectStandardError = true, // Java outputs version info to stderr
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-
-                    using (Process process = Process.Start(psi))
-                    {
-                        using (System.IO.StreamReader reader = process.StandardError)
-                        {
-                            string output = reader.ReadToEnd();
-
-                            if (!string.IsNullOrEmpty(output))
-                            {
-                                string version = "nul";
-                                Match match = Regex.Match(output, @"\b(\d+\.\d+\.\d+(_\d+)?)\b");
-
-                                if (match != null)
-                                    version = match.Value;
-
-                                SimpleLogger.Instance.Info("[INFO] Java is installed, version is: " + version);
-                            }
-                            else
-                            {
-                                throw new ApplicationException("[ERROR] Java is not installed.");
-                            }
-                        }
+                        Match match = Regex.Match(output, @"\b(\d+\.\d+\.\d+(_\d+)?)\b");
+                        SimpleLogger.Instance.Info("[INFO] Java is installed, version is: " + (match.Success ? match.Value : "unknown"));
+                        javaFound = true;
                     }
                 }
-                catch
-                {
-                    SimpleLogger.Instance.Info("[ERROR] Failed to check if java is installed");
-                }
             }
+            catch { }
+
+            if (!javaFound)
+                throw new ApplicationException("Java is not installed (or not in the PATH). Install a Java runtime, for example Temurin JRE from adoptium.net, with the 'Add to PATH' option.");
         }
 
         private void EnsureCapsImgIfNeeded(string core, string rom)
@@ -1145,6 +1135,7 @@ namespace EmulatorLauncher.Libretro
             retroarchConfig["rgui_extended_ascii"] = "true";
             retroarchConfig["rgui_show_start_screen"] = "false";
             retroarchConfig["rgui_browser_directory"] = AppConfig.GetFullPath("roms") ?? "default";
+            retroarchConfig["builtin_imageviewer_enable"] = "true"; // Turned off for PICO-8 .png carts in ConfigureFake08 / ConfigureRetro8
             retroarchConfig["input_overlay_enable_autopreferred"] = "false";
             if (CoreSaveSort.Contains(core))
                 retroarchConfig["sort_savefiles_enable"] = "true";
