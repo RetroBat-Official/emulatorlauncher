@@ -1,4 +1,5 @@
 using EmulatorLauncher.Common;
+using EmulatorLauncher.Common.FileFormats;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
@@ -13,8 +14,7 @@ namespace EmulatorLauncher
 {
     partial class RyujinxGenerator : Generator
     {
-        // Title id and version as written in file names: "[0100ABCDEF012000][v0]"
-        private static readonly Regex _titleIdRegex = new Regex(@"\[(0100[0-9A-Fa-f]{12})\]", RegexOptions.Compiled);
+        // Version as written in file names: "[v0]"
         private static readonly Regex _versionRegex = new Regex(@"\[v(\d+)\]", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         // Copy of updates.json / dlc.json while they are disabled for a launch
@@ -27,7 +27,7 @@ namespace EmulatorLauncher
         /// ON (default): new files are added and enabled, existing entries are kept as the user set them.
         /// OFF: the selected update and the DLC are disabled for this launch only, Cleanup restores the files.
         /// </summary>
-        private void ConfigureUpdatesAndDlc(string setupPath, string rom)
+        private void ConfigureUpdatesAndDlc(string setupPath, ulong gameBase)
         {
             // No data folder: Ryujinx uses AppData, creating one would switch it to portable mode
             if (!Directory.Exists(setupPath))
@@ -38,13 +38,12 @@ namespace EmulatorLauncher
             // Files left disabled by an interrupted launch
             RestoreContentBackups(gamesPath);
 
+            // Title ID of the game unknown: nothing to add or disable
+            if (gameBase == 0)
+                return;
+
             try
             {
-                ulong gameId;
-                if (!TryGetTitleId(Path.GetFileName(rom), out gameId))
-                    return;
-
-                ulong gameBase = gameId & ~0x1FFFUL;
                 string gameDataPath = Path.Combine(gamesPath, gameBase.ToString("x16"));
 
                 if (SystemConfig["ryujinx_updates_dlc"] == "0")
@@ -63,8 +62,12 @@ namespace EmulatorLauncher
                 // Ryujinx reads updates and DLC from NSP files only
                 foreach (string file in Directory.EnumerateFiles(contentPath, "*.nsp", SearchOption.AllDirectories))
                 {
+                    // Title ID from the file name, else from the ticket of the NSP
                     ulong id;
-                    if (!TryGetTitleId(Path.GetFileName(file), out id) || (id & ~0x1FFFUL) != gameBase)
+                    if (!SwitchReader.TryGetTitleIdFromName(Path.GetFileName(file), out id) && !SwitchReader.TryGetTitleIdFromTickets(file, out id))
+                        continue;
+
+                    if (SwitchReader.GetBaseTitleId(id) != gameBase)
                         continue;
 
                     ulong type = id & 0x1FFFUL;
@@ -218,7 +221,7 @@ namespace EmulatorLauncher
                 if (json.Any(c => c["path"] != null && string.Equals(c["path"].ToString(), dlc, StringComparison.OrdinalIgnoreCase)))
                     continue;
 
-                var files = GetNspFileNames(dlc);
+                var files = SwitchReader.GetPfs0FileNames(dlc);
 
                 // One content NCA (the .cnmt.nca is its metadata): a NSP bundling several DLC is skipped
                 var ncas = files.Where(f => f.EndsWith(".nca", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(".cnmt.nca", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -231,8 +234,8 @@ namespace EmulatorLauncher
                 // Title id: from the ticket name (title id + key generation), else from the file name
                 ulong id;
                 var tickets = files.Where(f => f.EndsWith(".tik", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (tickets.Count != 1 || !TryParseTitleId(tickets[0].Substring(0, Math.Min(16, tickets[0].Length)), out id) || (id & ~0x1FFFUL) != gameBase)
-                    TryGetTitleId(Path.GetFileName(dlc), out id);
+                if (tickets.Count != 1 || !SwitchReader.TryParseTitleId(tickets[0].Substring(0, Math.Min(16, tickets[0].Length)), out id) || (id & ~0x1FFFUL) != gameBase)
+                    SwitchReader.TryGetTitleIdFromName(Path.GetFileName(dlc), out id);
 
                 var nca = new JObject();
                 nca["path"] = "/" + ncas[0];
@@ -251,62 +254,6 @@ namespace EmulatorLauncher
 
             if (changed)
                 File.WriteAllText(jsonPath, json.ToString(Formatting.Indented));
-        }
-
-        // File names of a NSP, read from its PFS0 header (not encrypted)
-        private static List<string> GetNspFileNames(string nsp)
-        {
-            var ret = new List<string>();
-
-            using (var stream = File.OpenRead(nsp))
-            using (var reader = new BinaryReader(stream))
-            {
-                if (stream.Length < 16 || Encoding.ASCII.GetString(reader.ReadBytes(4)) != "PFS0")
-                    return ret;
-
-                int count = reader.ReadInt32();
-                int stringTableSize = reader.ReadInt32();
-                reader.ReadInt32(); // reserved
-
-                if (count <= 0 || count > 1000 || stringTableSize <= 0 || stringTableSize > 0x100000)
-                    return ret;
-
-                var nameOffsets = new int[count];
-                for (int i = 0; i < count; i++)
-                {
-                    reader.ReadInt64(); // data offset
-                    reader.ReadInt64(); // data size
-                    nameOffsets[i] = reader.ReadInt32();
-                    reader.ReadInt32(); // reserved
-                }
-
-                byte[] stringTable = reader.ReadBytes(stringTableSize);
-                foreach (int offset in nameOffsets)
-                {
-                    if (offset < 0 || offset >= stringTable.Length)
-                        continue;
-
-                    int end = Array.IndexOf(stringTable, (byte)0, offset);
-                    if (end < 0)
-                        end = stringTable.Length;
-
-                    ret.Add(Encoding.ASCII.GetString(stringTable, offset, end - offset));
-                }
-            }
-
-            return ret;
-        }
-
-        private static bool TryGetTitleId(string fileName, out ulong id)
-        {
-            id = 0;
-            var match = _titleIdRegex.Match(fileName ?? "");
-            return match.Success && TryParseTitleId(match.Groups[1].Value, out id);
-        }
-
-        private static bool TryParseTitleId(string hex, out ulong id)
-        {
-            return ulong.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out id) && (id >> 48) == 0x0100;
         }
 
         private static long GetVersion(string file)

@@ -12,18 +12,31 @@ namespace EmulatorLauncher.Common.FileFormats
         public string TitleId { get; set; }
         public string Name { get; set; }
         public string Region { get; set; }
+
+        /// <summary>Where the information comes from (container format or external tool).</summary>
         public string Source { get; set; }
 
         /// <summary>
-        /// Reads game information from a file. Returns null if the format is not supported or the file can't be read.
+        /// Reads game information from a game file (or folder for some systems). Returns null if not supported or not readable.
         /// </summary>
         public static GameInfo FromFile(string path, string system = null)
         {
-            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            if (string.IsNullOrEmpty(path))
                 return null;
 
             try
             {
+                // PS Vita: game folder, package or .m3u holding the title ID
+                if (system == "psvita")
+                    return VitaReader.Read(path);
+
+                // Switch: ticket of NSP / NSZ files, else title ID in the file name
+                if (system == "switch")
+                    return SwitchReader.Read(path);
+
+                if (!File.Exists(path))
+                    return null;
+
                 string ext = Path.GetExtension(path).ToLowerInvariant();
 
                 // Playlist: use the first disc
@@ -113,7 +126,15 @@ namespace EmulatorLauncher.Common.FileFormats
 
         public override string ToString()
         {
-            return TitleId + ", name: " + Name + ", region : " + Region + " [" + Source + "]";
+            string ret = TitleId;
+
+            if (!string.IsNullOrEmpty(Name))
+                ret += ", name: " + Name;
+
+            if (!string.IsNullOrEmpty(Region))
+                ret += ", region : " + Region;
+
+            return ret + " [" + Source + "]";
         }
     }
 }

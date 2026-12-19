@@ -113,9 +113,9 @@ namespace EmulatorLauncher
                 else if (File.Exists(rom) && Path.GetFileName(rom).Equals("EBOOT.BIN", StringComparison.OrdinalIgnoreCase))
                     discRoot = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(rom)));
 
-                string discSfo = discRoot == null ? null : Path.Combine(discRoot, "PS3_GAME", "PARAM.SFO");
-                string discTitleId = discSfo != null && File.Exists(discSfo) ? GetSfoValue(discSfo, "TITLE_ID") : null;
-                string discVersion = discTitleId != null ? GetSfoValue(discSfo, "APP_VER") : null;
+                var discSfo = discRoot == null ? null : SfoFile.FromFile(Path.Combine(discRoot, "PS3_GAME", "PARAM.SFO"));
+                string discTitleId = discSfo != null ? discSfo.TitleId : null;
+                string discVersion = discTitleId != null ? discSfo["APP_VER"] : null;
 
                 var packages = new List<Ps3Package>(_ps3Packages);
 
@@ -246,8 +246,8 @@ namespace EmulatorLauncher
                     return File.Exists(Path.Combine(gamePath, "USRDIR", "EBOOT.BIN"));
 
                 case Ps3PackageKind.Update:
-                    string sfo = Path.Combine(gamePath, "PARAM.SFO");
-                    string installed = File.Exists(sfo) ? GetSfoValue(sfo, "APP_VER") : null;
+                    var sfo = SfoFile.FromFile(Path.Combine(gamePath, "PARAM.SFO"));
+                    string installed = sfo != null ? sfo["APP_VER"] : null;
                     if (string.IsNullOrEmpty(installed) && pkg.TitleId == discTitleId)
                         installed = discVersion;
 
@@ -404,39 +404,6 @@ namespace EmulatorLauncher
         private static uint ReadUInt32(byte[] data, int offset)
         {
             return (uint)(data[offset] << 24 | data[offset + 1] << 16 | data[offset + 2] << 8 | data[offset + 3]);
-        }
-
-        /// <summary>
-        /// Value of a PARAM.SFO key (little endian file).
-        /// </summary>
-        private static string GetSfoValue(string file, string key)
-        {
-            try
-            {
-                byte[] sfo = File.ReadAllBytes(file);
-                if (sfo.Length < 20 || BitConverter.ToUInt32(sfo, 0) != 0x46535000)
-                    return null;
-
-                int keyTable = BitConverter.ToInt32(sfo, 8);
-                int dataTable = BitConverter.ToInt32(sfo, 12);
-                int count = BitConverter.ToInt32(sfo, 16);
-
-                for (int i = 0; i < count; i++)
-                {
-                    int entry = 20 + i * 16;
-                    int keyOffset = keyTable + BitConverter.ToUInt16(sfo, entry);
-                    int keyEnd = Array.IndexOf(sfo, (byte)0, keyOffset);
-                    if (keyEnd < 0 || Encoding.ASCII.GetString(sfo, keyOffset, keyEnd - keyOffset) != key)
-                        continue;
-
-                    int dataLength = BitConverter.ToInt32(sfo, entry + 4);
-                    int dataOffset = dataTable + BitConverter.ToInt32(sfo, entry + 12);
-                    return Encoding.UTF8.GetString(sfo, dataOffset, dataLength).TrimEnd('\0').Trim();
-                }
-            }
-            catch { }
-
-            return null;
         }
 
         /// <summary>
