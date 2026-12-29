@@ -7043,8 +7043,8 @@ namespace EmulatorLauncher.Libretro
             BindFeature(coreSettings, "X1_ROMTYPE", "x1_romtype", "X1");
             BindFeature(coreSettings, "X1_KEY_MODE", "x1_keymode", "Keyboard");
 
-            // Joystick button 1 (main fire) is read on RetroPad A (east): "Joy Reverse" puts it on south, like px68k and XM6
-            coreSettings["X1_BTN_MODE"] = "ON";
+            // Without "Joy Reverse", button 1 (main fire) is on south and button 2 on east
+            coreSettings["X1_BTN_MODE"] = "OFF";
         }
 
         private void ConfigureYabause(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
