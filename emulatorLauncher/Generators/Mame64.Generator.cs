@@ -50,6 +50,8 @@ namespace EmulatorLauncher
             if (hbmame)
             {
                 exe = Path.Combine(path, "hbmameui.exe");
+                if (!File.Exists(exe))
+                    exe = Path.Combine(path, "hbmame.exe");
             }
 
             if (!File.Exists(exe))
@@ -586,7 +588,7 @@ namespace EmulatorLauncher
             
             else if (!SystemConfig.isOptSet("mame_ctrlr_profile") || SystemConfig["mame_ctrlr_profile"] == "retrobat_auto")
             {
-                if (ConfigureMameControllers(ctrlrPath, hbmame, rom, system, messSystem))
+                if (ConfigureMameControllers(ctrlrPath, rom, system, messSystem))
                 {
                     retList.Add("-ctrlr");
                     retList.Add("retrobat_auto");

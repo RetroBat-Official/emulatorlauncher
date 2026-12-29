@@ -44,7 +44,7 @@ namespace EmulatorLauncher
             Program.Controllers.ForEach(c => c.ResetSdlController());
         }
 
-        private bool ConfigureMameControllers(string path, bool hbmame, string rom, string esSystem, string messSystem)
+        private bool ConfigureMameControllers(string path, string rom, string esSystem, string messSystem)
         {
             // Auto configuration disabled: only the light gun mapping is generated when guns are enabled
             bool gunsOnly = false;
@@ -231,7 +231,7 @@ namespace EmulatorLauncher
 
             if (SystemConfig.getOptBoolean("use_guns") && _gameLayout == null)
             {
-                ConfigureLightguns(input, guns, mouseIndex1, mouseIndex2, mouseIndex3, mouseIndex4, gunCount, hbmame);
+                ConfigureLightguns(input, guns, mouseIndex1, mouseIndex2, mouseIndex3, mouseIndex4, gunCount);
             }
 
             else
@@ -244,7 +244,7 @@ namespace EmulatorLauncher
                     SimpleLogger.Instance.Info("[INFO] gamecontrollerdb.txt file not found in tools folder.");
                     gamecontrollerDB = null;
                 }
-                var mapping = hbmame ? hbxInputMapping : xInputMapping;
+                var mapping = xInputMapping;
 
                 // Resolve the JOYCODE slot for each controller.
                 // When we can pin with mapdevice, JOYCODE_n == player n. Otherwise fall back to the
@@ -359,9 +359,9 @@ namespace EmulatorLauncher
                     if (i == 1)
                     {
                         if (isXinput)
-                            ConfigurePlayer1XInput(i, input, mapping, joy, mouseIndex1, hbmame, dpadonly, layout, multiplayer);
+                            ConfigurePlayer1XInput(i, input, mapping, joy, mouseIndex1, dpadonly, layout, multiplayer);
                         else
-                            ConfigurePlayer1DInput(i, input, ctrlr, joy, mouseIndex1, hbmame, dpadonly, xinputCtrl, layout, multiplayer);
+                            ConfigurePlayer1DInput(i, input, ctrlr, joy, mouseIndex1, dpadonly, xinputCtrl, layout, multiplayer);
                     }
 
                     // OTHER PLAYERS
@@ -369,7 +369,7 @@ namespace EmulatorLauncher
                     else if (i <= 8)
                     {
                         if (isXinput)
-                            ConfigurePlayersXInput(i, input, mapping, joy, mouseIndex2, mouseIndex3, mouseIndex4, hbmame, dpadonly, layout);
+                            ConfigurePlayersXInput(i, input, mapping, joy, mouseIndex2, mouseIndex3, mouseIndex4, dpadonly, layout);
                         else
                             ConfigurePlayersDInput(i, input, ctrlr, joy, mouseIndex2, mouseIndex3, mouseIndex4, dpadonly, xinputCtrl, layout);
                     }
@@ -406,7 +406,7 @@ namespace EmulatorLauncher
         }
 
         #region configuration
-        private void ConfigurePlayer1XInput(int i, XElement input, Dictionary<string, string> mapping, string joy, string mouseIndex1, bool hbmame, bool dpadonly, string layout, bool multiplayer = false)
+        private void ConfigurePlayer1XInput(int i, XElement input, Dictionary<string, string> mapping, string joy, string mouseIndex1, bool dpadonly, string layout, bool multiplayer = false)
         {
             bool ignoreStart1 = false;
             bool ignoreCoin1 = false;
@@ -415,7 +415,7 @@ namespace EmulatorLauncher
             bool forceKbCoin = false;
 
             // Specific mapping if available
-            if (!hbmame && _gameLayout != null)
+            if (_gameLayout != null)
             {
                 if (_gameMapping.Name != null)
                     SimpleLogger.Instance.Info("[INFO] Performing specific mapping (xinput) for: " + _gameMapping.Name);
@@ -476,15 +476,7 @@ namespace EmulatorLauncher
                 stop = true;
             }
 
-            if (hbmame)
-            {
-                AddPort(input, "UI_CONFIGURE", $"{joy}{mapping["select"]} {joy}{mapping["south"]} OR KEYCODE_TAB");
-            }
-            else
-            {
-                AddPort(input, "UI_MENU", $"{joy}{mapping["select"]} {joy}{mapping["south"]} OR KEYCODE_TAB");
-            }
-
+            AddPort(input, "UI_MENU", $"{joy}{mapping["select"]} {joy}{mapping["south"]} OR KEYCODE_TAB");
             AddPort(input, "UI_SELECT", $"{joy}{mapping["south"]} OR KEYCODE_ENTER");
             AddPort(input, "UI_BACK", $"{joy}{mapping["east"]} OR KEYCODE_ESC");
             AddPort(input, "UI_CANCEL", $"{joy}{mapping["select"]} {joy}{mapping["start"]} OR KEYCODE_ESC");
@@ -614,7 +606,7 @@ namespace EmulatorLauncher
             AddPort(input, "P" + i + "_MOUSE_Y", "MOUSECODE_" + mouseIndex1 + "_YAXIS OR GUNCODE_" + mouseIndex1 + "_YAXIS", "KEYCODE_DOWN", "KEYCODE_UP");
         }
 
-        private void ConfigurePlayer1DInput(int i, XElement input, SdlToDirectInput ctrlr, string joy, string mouseIndex1, bool hbmame, bool dpadonly, bool xinputCtrl, string layout, bool multiplayer = false)
+        private void ConfigurePlayer1DInput(int i, XElement input, SdlToDirectInput ctrlr, string joy, string mouseIndex1, bool dpadonly, bool xinputCtrl, string layout, bool multiplayer = false)
         {
             bool ignoreStart1 = false;
             bool ignoreCoin1 = false;
@@ -623,7 +615,7 @@ namespace EmulatorLauncher
             bool forceKbCoin = false;
 
             // Specific mapping if available
-            if (!hbmame && _gameLayout != null)
+            if (_gameLayout != null)
             {
                 if (_gameMapping.Name != null)
                     SimpleLogger.Instance.Info("[INFO] Performing specific mapping (dinput) for: " + _gameMapping.Name);
@@ -684,15 +676,7 @@ namespace EmulatorLauncher
                 stop = true;
             }
 
-            if (hbmame)
-            {
-                AddPort(input, "UI_CONFIGURE", joy + GetDinputMapping(ctrlr, "back", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "a", xinputCtrl) + " OR KEYCODE_TAB");
-            }
-            else
-            {
-                AddPort(input, "UI_MENU", joy + GetDinputMapping(ctrlr, "back", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "a", xinputCtrl) + " OR KEYCODE_TAB");
-            }
-
+            AddPort(input, "UI_MENU", joy + GetDinputMapping(ctrlr, "back", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "a", xinputCtrl) + " OR KEYCODE_TAB");
             AddPort(input, "UI_SELECT", joy + GetDinputMapping(ctrlr, "a", xinputCtrl) + " OR KEYCODE_ENTER");
             AddPort(input, "UI_BACK", joy + GetDinputMapping(ctrlr, "b", xinputCtrl) + " OR KEYCODE_ESC");
             AddPort(input, "UI_CANCEL", joy + GetDinputMapping(ctrlr, "back", xinputCtrl) + " " + joy + GetDinputMapping(ctrlr, "start", xinputCtrl) + " OR KEYCODE_ESC");
@@ -807,7 +791,7 @@ namespace EmulatorLauncher
             AddPort(input, $"P{i}_MOUSE_Y", "MOUSECODE_" + mouseIndex1 + "_YAXIS OR GUNCODE_" + mouseIndex1 + "_YAXIS", increment: "KEYCODE_DOWN", decrement: "KEYCODE_UP");
         }
 
-        private void ConfigurePlayersXInput(int i, XElement input, Dictionary<string, string> mapping, string joy, string mouseIndex2, string mouseIndex3, string mouseIndex4, bool hbmame, bool dpadonly, string layout)
+        private void ConfigurePlayersXInput(int i, XElement input, Dictionary<string, string> mapping, string joy, string mouseIndex2, string mouseIndex3, string mouseIndex4, bool dpadonly, string layout)
         {
             int j = i + 4;
             string gunIndex = (i == 3) ? mouseIndex3 : (i == 4) ? mouseIndex4 : mouseIndex2;
@@ -816,7 +800,7 @@ namespace EmulatorLauncher
             bool ignoreCoinx = false;
 
             // Specific mapping if available
-            if (!hbmame && _gameLayout != null)
+            if (_gameLayout != null)
             {
                 if (_gameMapping.Name != null)
                     SimpleLogger.Instance.Info("[INFO] Performing specific mapping (xinput) for: " + _gameMapping.Name);
@@ -1757,40 +1741,6 @@ namespace EmulatorLauncher
             { "down",           "dpdown" },
             { "left",           "dpleft" },
             { "right",          "dpright" },
-        };
-
-        static readonly Dictionary<string, string> hbxInputMapping = new Dictionary<string, string>()
-        {
-            { "l3",             "BUTTON9"},
-            { "r3",             "BUTTON10"},
-            { "l2",             "RZAXIS_NEG_SWITCH" },  //differs
-            { "r2",             "ZAXIS_NEG_SWITCH"},    //differs
-            { "l2trigger",      "RZAXIS_NEG_SWITCH" },  //differs
-            { "r2trigger",      "ZAXIS_NEG_SWITCH"},    //differs
-            { "north",          "BUTTON4" },
-            { "south",          "BUTTON1" },
-            { "west",           "BUTTON3" },
-            { "east",           "BUTTON2" },
-            { "start",          "BUTTON7" },    //differs
-            { "select",         "BUTTON8" },    //differs
-            { "l1",             "BUTTON5" },
-            { "r1",             "BUTTON6" },
-            { "up",             "DPADUP" },     //differs
-            { "down",           "DPADDOWN" },   //differs
-            { "left",           "DPADLEFT" },   //differs
-            { "right",          "DPADRIGHT" },  //differs
-            { "lsup",           "YAXIS_UP_SWITCH" },
-            { "lsdown",         "YAXIS_DOWN_SWITCH" },
-            { "lsleft",         "XAXIS_LEFT_SWITCH" },
-            { "lsright",        "XAXIS_RIGHT_SWITCH"},
-            { "rsup",           "RYAXIS_NEG_SWITCH" },  //differs
-            { "rsdown",         "RYAXIS_POS_SWITCH" },  //differs
-            { "rsleft",         "RXAXIS_NEG_SWITCH" },  //differs
-            { "rsright",        "RXAXIS_POS_SWITCH"},   //differs
-            { "ls_x",           "XAXIS" },
-            { "ls_y",           "YAXIS" },
-            { "rs_x",           "ZAXIS" },
-            { "rs_y",           "RZAXIS"}
         };
         #endregion
 

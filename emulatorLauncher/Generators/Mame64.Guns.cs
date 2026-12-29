@@ -31,7 +31,7 @@ namespace EmulatorLauncher
             };
         }
 
-        private void ConfigureLightguns(XElement guninput, RawLightgun[] guns, string index1, string index2, string index3, string index4, int gunNb, bool hbmame = false)
+        private void ConfigureLightguns(XElement guninput, RawLightgun[] guns, string index1, string index2, string index3, string index4, int gunNb)
         {
             // DolphinBar (Mayflash Wiimote): start/coin on the D-pad, same keys in DolphinBar modes 1 and 2.
             // MAME reads every keyboard as one here, so the first Wiimote uses D-pad Right/Left and the second one Up/Down.
@@ -73,8 +73,7 @@ namespace EmulatorLauncher
                 }
             }
 
-            AddPort(guninput, hbmame ? "UI_CONFIGURE" : "UI_MENU", standard: "KEYCODE_TAB");
-
+            AddPort(guninput, "UI_MENU", standard: "KEYCODE_TAB");
             AddPort(guninput, "UI_SELECT", standard: "GUNCODE_" + index1 + "_BUTTON1 OR KEYCODE_ENTER OR MOUSECODE_" + index1 + "_BUTTON1");
             AddPort(guninput, "UI_BACK", standard: "GUNCODE_" + index1 + "_BUTTON3 OR MOUSECODE_" + index1 + "_BUTTON3 OR KEYCODE_ESC");
             AddPort(guninput, "UI_CANCEL", standard: "KEYCODE_ESC");
