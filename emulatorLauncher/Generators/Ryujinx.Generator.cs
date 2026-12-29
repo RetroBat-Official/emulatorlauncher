@@ -288,7 +288,7 @@ namespace EmulatorLauncher
             BindBoolFeatureDefaultFalse(json, "ignore_applet", "ryujinx_controller_applet");
 
             // internet access
-            if (SystemConfig.isOptSet("ryujinx_network") && SystemConfig["ryujinx_network"] == "internet")
+            if (SystemConfig.isOptSet("ryujinx_network") && (SystemConfig["ryujinx_network"] == "internet" || SystemConfig["ryujinx_network"] == "online"))
                 json.enable_internet_access = true;
             else
                 json.enable_internet_access = false;
@@ -343,6 +343,7 @@ namespace EmulatorLauncher
                 switch(network)
                 {
                     case "no":
+                    case "online": // Guest internet access only, RyuLDN disabled
                         json.multiplayer_mode = 0;
                         break;
                     case "local":

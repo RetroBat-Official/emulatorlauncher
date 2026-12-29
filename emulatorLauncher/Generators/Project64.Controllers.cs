@@ -223,17 +223,11 @@ namespace EmulatorLauncher
 
             else if (button.StartsWith("a") || button.StartsWith("-a") || button.StartsWith("+a"))
             {
-                string axisID = button.Substring(1);
-                string formattedAxisID = axisID.PadLeft(2, '0');
+                // Remove the "+" / "-" prefix before formatting the axis ID
+                string axisID = button.TrimStart('-', '+').Substring(1).PadLeft(2, '0');
 
-                if (button.StartsWith("-a") || button.StartsWith("+a"))
-                    axisID = button.Substring(2);
-
-                else if (button.StartsWith("a"))
-                    axisID = button.Substring(1);
-
-                if (plus == 1) return formattedAxisID + " 1 2";
-                else return formattedAxisID + " 0 2";
+                if (plus == 1) return axisID + " 1 2";
+                else return axisID + " 0 2";
             }
 
             return "";

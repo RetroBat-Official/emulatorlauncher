@@ -66,7 +66,7 @@ namespace EmulatorLauncher
             }
 
             SetupConfigurationAzahar(path, rom, fullscreen);
-            SetupSaveStates(system, emulator, core, path, esRom);
+            SetupSaveStates(system, emulator, core, path, esRom, rom);
 
             if (fullscreen)
             {
@@ -492,7 +492,7 @@ namespace EmulatorLauncher
             return 1;
         }
 
-        private void SetupSaveStates(string system, string emulator, string core, string path, string rom)
+        private void SetupSaveStates(string system, string emulator, string core, string path, string rom, string gameFile)
         {
             if (!Program.HasEsSaveStates || !Program.EsSaveStates.IsEmulatorSupported(emulator))
                 return;
@@ -505,7 +505,13 @@ namespace EmulatorLauncher
             string stateFile = SystemConfig["state_file"];
             if (!string.IsNullOrEmpty(stateFile) && File.Exists(stateFile))
             {
-                string titleId = AzaharSaveStatesMonitor.GetTitleId(localPath, rom);
+                // Title ID read in the game file, else the one saved by the watcher at the first imported state
+                var gameInfo = GameInfo.FromFile(gameFile, "3ds");
+                if (gameInfo != null)
+                    SimpleLogger.Instance.Info("[Generator] Game: " + gameInfo);
+
+                string titleId = gameInfo != null ? gameInfo.TitleId : AzaharSaveStatesMonitor.GetTitleId(localPath, rom);
+
                 if (titleId == null)
                     SimpleLogger.Instance.Warning("[AzaharGenerator] Unknown title id, unable to load save state " + stateFile);
                 else

@@ -342,15 +342,17 @@ namespace EmulatorLauncher
                 bool wiimoteNormal = Program.SystemConfig.isOptSet("WiimoteMode") && Program.SystemConfig["WiimoteMode"] == "normal";
 
                 // Add manufacturer and name in some cases
-                if (iGun.Manufacturer == null || iGun.Manufacturer == "")
+                if (string.IsNullOrEmpty(iGun.Manufacturer))
                     iGun.Manufacturer = "Unknown Manufacturer";
-                else
-                    iGun.Manufacturer = iGun.Manufacturer;
-                
-                if (iGun.Name == null || iGun.Name == "")
+
+                if (string.IsNullOrEmpty(iGun.Name))
                     iGun.Name = "Unknown Product";
-                else
-                    iGun.Name = iGun.Name;
+
+                if (KnownGunNames.TryGetValue(GetVIDPID(iGun.DevicePath), out string[] gunName))
+                {
+                    iGun.Manufacturer = gunName[0];
+                    iGun.Name = gunName[1];
+                }
 
                 if (useKb && keyboard != null)
                 {
@@ -615,8 +617,13 @@ namespace EmulatorLauncher
                                 }
                                 else
                                 {
+                                    // Sinden: no gun button sends the Test / Service keys with the RetroBat configuration
+                                    bool sindenDefault = iGun.Type == RawLighGunType.SindenLightgun
+                                        && !Program.SystemConfig.isOptSet("tp_gunkeyboard")
+                                        && Program.SystemConfig["sindenJoyMode"] != "none";
+
                                     bool ts_nogun = false;
-                                    if (st_kb && (button.Key.ToLowerInvariant().Contains("service") || button.Key.ToLowerInvariant().Contains("test")))
+                                    if ((st_kb || sindenDefault) && (button.Key.ToLowerInvariant().Contains("service") || button.Key.ToLowerInvariant().Contains("test")))
                                         ts_nogun = true;
 
                                     // Find keyboard associated to lightgun
@@ -626,7 +633,8 @@ namespace EmulatorLauncher
                                     if (_orgKeyboard != null && (useKb || ts_nogun))
                                     {
                                         keyboard = _orgKeyboard;
-                                        kbName = keyboard.Name;
+                                        // PS/2 keyboards have no HID product name
+                                        kbName = string.IsNullOrEmpty(keyboard.Name) ? keyboard.FriendlyName : keyboard.Name;
                                         kbSuffix = keyboard.Manufacturer;
                                     }
                                     else
@@ -930,5 +938,17 @@ namespace EmulatorLauncher
         {
             return RawLightgun.GetVIDPID(path);
         }
+
+        // Same names as TeknoParrotUI (manufacturer, name)
+        private readonly static Dictionary<string, string[]> KnownGunNames = new Dictionary<string, string[]>
+        {
+            { "VID_16C0&PID_0F01", new[] { "Sinden", "Lightgun Blue" } },
+            { "VID_16C0&PID_0F02", new[] { "Sinden", "Lightgun Red" } },
+            { "VID_16C0&PID_0F38", new[] { "Sinden", "Lightgun Black" } },
+            { "VID_16C0&PID_0F39", new[] { "Sinden", "Lightgun Player 2" } },
+            { "VID_D209&PID_1601", new[] { "Ultimarc", "AimTrak #1" } },
+            { "VID_D209&PID_1602", new[] { "Ultimarc", "AimTrak #2" } },
+            { "VID_D209&PID_1603", new[] { "Ultimarc", "AimTrak #3" } }
+        };
     }
 }

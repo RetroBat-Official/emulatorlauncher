@@ -104,6 +104,7 @@
     <Compile Include="FileFormats\IsoFile.cs" />
     <Compile Include="FileFormats\JsonSerializer.cs" />
     <Compile Include="FileFormats\MultiDiskImageFile.cs" />
+    <Compile Include="FileFormats\N3dsReader.cs" />
     <Compile Include="FileFormats\NintendoDiscReader.cs" />
     <Compile Include="FileFormats\SfoFile.cs" />
     <Compile Include="FileFormats\SimpleBml.cs" />

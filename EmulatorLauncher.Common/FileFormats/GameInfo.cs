@@ -50,6 +50,10 @@ namespace EmulatorLauncher.Common.FileFormats
                     return FromFile(firstDisc, system);
                 }
 
+                // Nintendo 3DS: NCSD / NCCH / CIA headers or Azahar compressed file metadata
+                if (system == "3ds")
+                    return N3dsReader.Read(path);
+
                 // Dolphin game mod descriptor (Riivolution): use the base game
                 if (ext == ".json")
                 {

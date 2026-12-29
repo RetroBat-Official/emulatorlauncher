@@ -671,17 +671,18 @@ namespace EmulatorLauncher
                     if (input.BezelInfos.height.GetValueOrDefault() == 0)
                         input.BezelInfos.height = resY;
 
-                    if (input.BezelInfos.top.GetValueOrDefault() < borderSize)
-                        input.BezelInfos.top = borderSize;
+                    // The bezel image is shrunk inside the border: move its opening accordingly
+                    float width = input.BezelInfos.width.Value;
+                    float height = input.BezelInfos.height.Value;
+                    float borderX = borderSize * width / resX;
+                    float borderY = borderSize * height / resY;
+                    float scaleX = (width - 2 * borderX) / width;
+                    float scaleY = (height - 2 * borderY) / height;
 
-                    if (input.BezelInfos.left.GetValueOrDefault() < borderSize)
-                        input.BezelInfos.left = borderSize;
-
-                    if (input.BezelInfos.bottom.GetValueOrDefault() < borderSize)
-                        input.BezelInfos.bottom = borderSize;
-
-                    if (input.BezelInfos.right.GetValueOrDefault() < borderSize)
-                        input.BezelInfos.right = borderSize;
+                    input.BezelInfos.top = (int)(borderY + input.BezelInfos.top.GetValueOrDefault() * scaleY);
+                    input.BezelInfos.left = (int)(borderX + input.BezelInfos.left.GetValueOrDefault() * scaleX);
+                    input.BezelInfos.bottom = (int)(borderY + input.BezelInfos.bottom.GetValueOrDefault() * scaleY);
+                    input.BezelInfos.right = (int)(borderX + input.BezelInfos.right.GetValueOrDefault() * scaleX);
                 }
             }
             catch { SimpleLogger.Instance.Warning("[BezelFiles] Failed to create SindenBorder."); }
