@@ -279,7 +279,30 @@ namespace EmulatorLauncher
                 CreateNoWindow = true
             };
 
-            Process.Start(p);
+            // The DMD must never prevent the table from starting
+            try
+            {
+                Process.Start(p);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[WARNING] Unable to start dmdext : " + ex.Message);
+
+                // 740 = dmdext.exe is set to run as administrator : only the shell can show the Windows prompt
+                if (ex.NativeErrorCode != 740)
+                    return;
+
+                try
+                {
+                    p.UseShellExecute = true;
+                    p.WindowStyle = ProcessWindowStyle.Minimized;
+                    Process.Start(p);
+                }
+                catch (Exception ex2)
+                {
+                    SimpleLogger.Instance.Warning("[WARNING] Unable to start dmdext as administrator, table started without DMD : " + ex2.Message);
+                }
+            }
         }
 
         private void ConfigureDMDDevice(string dmddevice)
