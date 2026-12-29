@@ -943,7 +943,31 @@ namespace EmulatorLauncher.Libretro
 
             BindBoolFeatureOn(coreSettings, "anybor_analog", "anybor_analog", "On", "Off");
             BindBoolFeatureOn(coreSettings, "anybor_macros", "anybor_macros", "On", "Off");
-            BindBoolFeatureOn(coreSettings, "anybor_rumble", "anybor_rumble", "On", "Off");
+
+            // Rumble follows the game's own setting unless forced on or off
+            string rumble = "Game-Defined";
+            if (SystemConfig.isOptSet("anybor_rumble") && SystemConfig["anybor_rumble"] != "auto")
+                rumble = SystemConfig.getOptBoolean("anybor_rumble") ? "Enabled" : "Disabled";
+            coreSettings["anybor_rumble"] = rumble;
+
+            // DIP switches
+            BindFeature(coreSettings, "anybor_system_type", "anybor_system_type", "Default");
+            BindFeature(coreSettings, "anybor_coins_per_credit", "anybor_coins_per_credit", "1");
+            BindBoolFeature(coreSettings, "anybor_allow_inserting_coins", "anybor_allow_inserting_coins", "On", "Off");
+            BindFeature(coreSettings, "anybor_coin_slots", "anybor_coin_slots", "Game-Defined");
+            BindBoolFeature(coreSettings, "anybor_unlock_all_secrets", "anybor_unlock_all_secrets", "On", "Off");
+            BindFeature(coreSettings, "anybor_lives", "anybor_lives", "Game-Defined");
+            BindFeature(coreSettings, "anybor_credits", "anybor_credits", "Game-Defined");
+            BindFeature(coreSettings, "anybor_health", "anybor_health", "Game-Defined");
+            BindFeature(coreSettings, "anybor_energy", "anybor_energy", "Game-Defined");
+            BindFeature(coreSettings, "anybor_implacable_march", "anybor_implacable_march", "Game-Defined");
+            BindFeature(coreSettings, "anybor_multihit_glitch", "anybor_multihit_glitch", "Game-Defined");
+            BindFeature(coreSettings, "anybor_touch_of_death", "anybor_touch_of_death", "Game-Defined");
+
+            // ZIP content, screenshots and engine logs
+            BindFeature(coreSettings, "anybor_zip_content_loading_mode", "anybor_zip_content_loading_mode", "Read Stored ZIP Content In Place");
+            BindBoolFeature(coreSettings, "anybor_screenshot_files", "anybor_screenshot_files", "On", "Off");
+            BindBoolFeatureOn(coreSettings, "anybor_file_logging", "anybor_file_logging", "On", "Off");
 
             // Never leave a pending "delete saved data" request in the global core options file
             coreSettings["anybor_clear_local_data"] = "Off";
