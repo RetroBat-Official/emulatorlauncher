@@ -13,6 +13,14 @@ namespace EmulatorLauncher
         private BezelFiles _bezelFileInfo;
         private ScreenResolution _resolution;
 
+        // Values of 68k_midi_index that play the music with MidiSynth, instead of a device number
+        private const string Mt32Device = "mt32";
+        private const string GeneralMidiDevice = "gm";
+        private const int MaxOutDevice = 15; // Last MIDI output device index accepted by XM6
+
+        private MidiSynth _midiSynth;
+        private string _savedResetCmd;
+
         public Xm6proGenerator()
         {
             DependsOnDesktopResolution = true;
@@ -186,6 +194,9 @@ namespace EmulatorLauncher
 
                     // MIDI board: only plug it when an output device is selected, otherwise games detecting the board send their music to no device
                     string midiDevice = SystemConfig.GetValueOrDefault("68k_midi_index", "0");
+                    if (midiDevice == Mt32Device || midiDevice == GeneralMidiDevice)
+                        midiDevice = "0"; // Plugged by StartMidiSynth, once the music is ready
+
                     ini.WriteValue("MIDI", "ID", midiDevice != "0" ? "1" : "0");
                     ini.WriteValue("MIDI", "OutDevice", midiDevice); // MIDI output device index, as listed in the emulator
                     BindIniFeature(ini, "MIDI", "IntLevel", "68k_midi_interrupt", "0"); // MIDI interrupt level
@@ -234,21 +245,103 @@ namespace EmulatorLauncher
             }
         }
 
+        /// <summary>
+        /// Starts the MIDI music and plugs the MIDI board on it. If it fails, the board stays unplugged and the game plays its FM sound.
+        /// </summary>
+        private void StartMidiSynth(MidiSynthMode mode, string iniFile)
+        {
+            var synth = new MidiSynth();
+
+            int number = synth.Start(mode);
+            if (number < 0)
+                return;
+
+            int outDevice = number + 2; // 0 = none, 1 = Windows default output, then the Windows MIDI outputs
+            if (outDevice > MaxOutDevice)
+            {
+                SimpleLogger.Instance.Warning("[Generator] XM6 cannot use MIDI output " + number + ": too many MIDI devices.");
+                synth.Stop();
+                return;
+            }
+
+            _midiSynth = synth;
+
+            try
+            {
+                using (var ini = new IniFile(iniFile))
+                {
+                    _savedResetCmd = ini.GetValue("MIDI", "ResetCmd");
+
+                    ini.WriteValue("MIDI", "ID", "1");
+                    ini.WriteValue("MIDI", "OutDevice", outDevice.ToString());
+                    ini.WriteValue("MIDI", "ResetCmd", mode == MidiSynthMode.GeneralMidi ? "1" : "3"); // Reset message: 1 = GS, 3 = MT-32 (LA). After the GM one, the synthesizer ignores the GS sounds
+                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Error("[Generator] Unable to write XM6.ini: " + ex.Message, ex);
+                _midiSynth = null;
+                synth.Stop();
+            }
+        }
+
+        /// <summary>
+        /// Stops the MIDI music and restores the reset message, which is not for the other MIDI devices.
+        /// </summary>
+        private void StopMidiSynth(string iniFile)
+        {
+            if (_midiSynth == null)
+                return;
+
+            _midiSynth.Stop();
+            _midiSynth = null;
+
+            try
+            {
+                using (var ini = new IniFile(iniFile))
+                {
+                    if (_savedResetCmd == null)
+                        ini.Remove("MIDI", "ResetCmd");
+                    else
+                        ini.WriteValue("MIDI", "ResetCmd", _savedResetCmd);
+                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Error("[Generator] Unable to write XM6.ini: " + ex.Message, ex);
+            }
+        }
+
         public override int RunAndWait(ProcessStartInfo path)
         {
-            FakeBezelFrm bezel = null;
+            string iniFile = Path.Combine(path.WorkingDirectory, "XM6.ini");
 
-            if (_bezelFileInfo != null)
-                bezel = _bezelFileInfo.ShowFakeBezel(_resolution);
+            try
+            {
+                string midiDevice = SystemConfig["68k_midi_index"];
+                if (midiDevice == Mt32Device)
+                    StartMidiSynth(MidiSynthMode.Mt32, iniFile);
+                else if (midiDevice == GeneralMidiDevice)
+                    StartMidiSynth(MidiSynthMode.GeneralMidi, iniFile);
 
-            int ret = base.RunAndWait(path);
+                FakeBezelFrm bezel = null;
 
-            bezel?.Dispose();
+                if (_bezelFileInfo != null)
+                    bezel = _bezelFileInfo.ShowFakeBezel(_resolution);
 
-            if (ret == 1)
-                return 0;
+                int ret = base.RunAndWait(path);
 
-            return ret;
+                bezel?.Dispose();
+
+                if (ret == 1)
+                    return 0;
+
+                return ret;
+            }
+            finally
+            {
+                StopMidiSynth(iniFile);
+            }
         }
     }
 }
