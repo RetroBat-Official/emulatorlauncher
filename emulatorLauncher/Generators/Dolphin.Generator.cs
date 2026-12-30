@@ -121,6 +121,11 @@ namespace EmulatorLauncher
                 {
                     string[] romFiles = Directory.GetFiles(uncompressedRomPath, "*.*", SearchOption.AllDirectories).OrderBy(file => Array.IndexOf(extensions, Path.GetExtension(file).ToLowerInvariant())).ToArray();
                     rom = romFiles.FirstOrDefault(file => extensions.Any(ext => Path.GetExtension(file).Equals(ext, StringComparison.OrdinalIgnoreCase)));
+
+                    // Keep the extracted files only if they contain a game
+                    if (rom == null)
+                        throw new ApplicationException("No GameCube or Wii game found in the archive.");
+
                     ValidateUncompressedGame();
                 }
             }
@@ -1147,8 +1152,12 @@ namespace EmulatorLauncher
                     bezel = _bezelFileInfo.ShowFakeBezel(_resolution, false, bezelScreen);
                 }
 
-                if (hWnd == IntPtr.Zero)
-                    hWnd = process.MainWindowHandle;
+                // MainWindowHandle throws if Dolphin has already exited
+                if (hWnd == IntPtr.Zero && !process.HasExited)
+                {
+                    try { hWnd = process.MainWindowHandle; }
+                    catch (InvalidOperationException) { }
+                }
 
                 if (hWnd != IntPtr.Zero)
                     User32.SetForegroundWindow(hWnd);
