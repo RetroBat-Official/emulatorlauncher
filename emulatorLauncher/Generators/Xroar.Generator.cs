@@ -165,40 +165,21 @@ namespace EmulatorLauncher
         //Manage config.xroar file settings
         private void SetupConfiguration(string setupPath, List<string> commandArray, string system)
         {
-            bool rompathExists = false;
-            bool defaultmachine = false;
+            if (!File.Exists(setupPath))
+                return;
+
             string rompath = "rompath \".\\\\..\\\\..\\\\bios\\\\dragon\"";
 
-            string defaultMachine = null;
+            // The machine is passed with -m: a default-machine line would stay after the option is reset
+            var lines = File.ReadAllLines(setupPath).Where(l => !l.StartsWith("default-machine ")).ToList();
 
-            if (SystemConfig.isOptSet("xroar_machine") && !string.IsNullOrEmpty(SystemConfig["xroar_machine"]))
-                defaultMachine = "default-machine " + SystemConfig["xroar_machine"];
+            int index = lines.FindIndex(l => l.StartsWith("rompath "));
+            if (index >= 0)
+                lines[index] = rompath;
+            else
+                lines.Add(rompath);
 
-            if (File.Exists(setupPath))
-            {
-                var lines = File.ReadAllLines(setupPath).ToList();
-
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    if (lines[i].StartsWith("rompath "))
-                    {
-                        lines[i] = rompath;
-                        rompathExists = true;
-                    }
-                    if (lines[i].StartsWith("default-machine ") && defaultMachine != null)
-                    {
-                        lines[i] = defaultMachine;
-                        defaultmachine = true;
-                    }
-                }
-
-                if (!rompathExists)
-                    lines.Add(rompath);
-                if (!defaultmachine && defaultMachine != null)
-                    lines.Add(defaultMachine);
-
-                File.WriteAllLines(setupPath, lines);
-            }
+            File.WriteAllLines(setupPath, lines);
         }
 
         private void ConfigureControls(string path, List<string> commandArray, string setupFile)
