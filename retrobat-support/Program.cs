@@ -85,6 +85,7 @@ namespace retrobat_support
                 zip.AddFile(Path.Combine(retrobatPath, "retrobat.ini"), "config");
                 zip.AddFile(Path.Combine(retrobatPath, "system", "version.info"), "config");
                 zip.AddFile(Path.Combine(homePath, "es_settings.cfg"), "config");
+                zip.AddFile(Path.Combine(homePath, "es_gamesettings.cfg"), "config"); // settings of the systems and games
                 zip.AddFile(Path.Combine(homePath, "es_input.cfg"), "config");
 
                 // User overrides of es_systems / es_features

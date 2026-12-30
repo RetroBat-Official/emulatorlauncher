@@ -59,6 +59,48 @@ namespace EmulatorLauncher.Common.FileFormats
             return ret;
         }
 
+        /// <summary>
+        /// Loads es_gamesettings.cfg (settings of the systems and games), with the names used in es_settings.cfg : snes.ratio / snes["game.sfc"].ratio
+        /// </summary>
+        public static ConfigFile LoadGameSettings(string file)
+        {
+            var ret = new ConfigFile();
+            if (!File.Exists(file))
+                return ret;
+
+            try
+            {
+                XDocument doc = XDocument.Load(file);
+
+                foreach (XElement system in doc.Root.Elements("system"))
+                {
+                    string systemName = (string)system.Attribute("name");
+                    if (string.IsNullOrEmpty(systemName))
+                        continue;
+
+                    foreach (XElement setting in system.Elements("setting"))
+                    {
+                        string name = (string)setting.Attribute("name");
+                        string game = (string)setting.Attribute("game");
+                        string value = (string)setting.Attribute("value");
+
+                        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value))
+                            continue;
+
+                        // Same game name as EmulationStation (FileData::getConfigurationName)
+                        string prefix = string.IsNullOrEmpty(game) ? systemName : systemName + "[\"" + game.Replace("=", "").Replace("#", "") + "\"]";
+                        ret[prefix + "." + name] = value;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Instance.Warning("[Startup] Unable to read " + file + " : " + ex.Message);
+            }
+
+            return ret;
+        }
+
         private readonly static string EmptyLine = "------------EmptyLine----------------";
 
         public static ConfigFile FromFile(string file, ConfigFileOptions options = null)
