@@ -572,6 +572,11 @@ namespace EmulatorLauncher
             // Settings of the systems and games, then es_settings.cfg which has priority (settings not moved yet by EmulationStation)
             SystemConfig = ConfigFile.LoadGameSettings(Path.Combine(esHomePath, "es_gamesettings.cfg"));
             SystemConfig.ImportOverrides(ConfigFile.LoadEmulationStationSettings(Path.Combine(esHomePath, "es_settings.cfg")));
+
+            // EmulationStation's own display settings, not emulator options (same names as features)
+            SystemConfig["VSync"] = null;
+            SystemConfig["AntiAliasing"] = null;
+
             SystemConfig.ImportOverrides(cmdLine);
             SystemConfig.ImportOverrides(SystemConfig.LoadAll("global"));
             SystemConfig.ImportOverrides(SystemConfig.LoadAll(SystemConfig["system"]));

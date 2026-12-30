@@ -80,11 +80,12 @@ namespace EmulatorLauncher
                 _internalBezel = false;
 
             if (fullscreen && _internalBezel)
-            {
                 _bezelFileInfo = BezelFiles.GetBezelFiles(system, rom, resolution, emulator);
-            }
 
-            else if (fullscreen)
+            // With the internal bezel, ReShade is only used for the SHADER SET, when there is no bezel to display
+            bool shaderOnly = _bezelFileInfo == null && (SystemConfig["shader"] ?? "").Contains("@");
+
+            if (fullscreen && (!_internalBezel || shaderOnly))
             {
                 switch (renderer)
                 {
