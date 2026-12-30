@@ -1401,7 +1401,13 @@ namespace EmulatorLauncher.Libretro
             if (core != "bk")
                 return;
 
-            BindFeature(coreSettings, "bk_model", "bk_model", "BK-0010");
+            // Disk images need a model with a floppy controller
+            string defaultModel = "BK-0010";
+            string ext = Path.GetExtension(SystemConfig["rom"] ?? "").ToLowerInvariant();
+            if (ext == ".img" || ext == ".dsk" || ext == ".bkd")
+                defaultModel = "BK-0010.01 + FDD";
+
+            BindFeature(coreSettings, "bk_model", "bk_model", defaultModel);
             BindFeature(coreSettings, "bk_peripheral", "bk_peripheral", "none");
             BindFeature(coreSettings, "bk_aspect_ratio", "bk_aspect_ratio", "1:1");
             BindFeature(coreSettings, "bk_keyboard_type", "bk_keyboard_type", "poll");
