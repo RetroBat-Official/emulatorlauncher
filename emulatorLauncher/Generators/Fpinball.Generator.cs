@@ -314,6 +314,7 @@ namespace EmulatorLauncher
             {
                 BindBoolIniFeatureOn(ini, "virtualdmd", "enabled", "fpinball_virtualdmd", "true", "false");
                 BindBoolIniFeature(ini, "zedmd", "enabled", "fpinball_zedmd", "true", "false");
+                BindBoolIniFeature(ini, "zedmdhd", "enabled", "fpinball_zedmdhd", "true", "false");
                 BindBoolIniFeature(ini, "pixelcade", "enabled", "fpinball_pixelcade", "true", "false");
                 BindBoolIniFeature(ini, "pin2dmd", "enabled", "fpinball_pin2dmd", "true", "false");
 

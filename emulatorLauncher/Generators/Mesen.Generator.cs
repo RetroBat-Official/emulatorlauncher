@@ -15,6 +15,7 @@ namespace EmulatorLauncher
         protected override bool UseGenericScreenPlacement { get { return true; } }
         private BezelFiles _bezelFileInfo;
         private ScreenResolution _resolution;
+        private bool _gbLinkCable = false;
         static List<string> _m3uSystems = new List<string>() { "pcenginecd", "turbografxcd" };
 
         public override System.Diagnostics.ProcessStartInfo Generate(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
@@ -291,9 +292,13 @@ namespace EmulatorLauncher
             if (mesenSystem != "Gameboy")
                 return;
 
-            if (system == "gb")
+            // 2 players systems : two consoles running the same game, linked with the cable
+            _gbLinkCable = system == "gb2players" || system == "gbc2players";
+            section["UseLocalLinkCable"] = _gbLinkCable;
+
+            if (system == "gb" || system == "gb2players")
                 section["Model"] = "Gameboy";
-            else if (system == "gbc")
+            else if (system == "gbc" || system == "gbc2players")
                 section["Model"] = "GameboyColor";
             else if (system == "sgb")
             {
@@ -480,6 +485,8 @@ namespace EmulatorLauncher
                 case "gb":
                 case "gameboy":
                 case "gbc":
+                case "gb2players":
+                case "gbc2players":
                 case "sgb":
                     return "Gameboy";
                 case "pcengine":

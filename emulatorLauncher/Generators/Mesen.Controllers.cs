@@ -128,6 +128,10 @@ namespace EmulatorLauncher
 
             port["Type"] = controllerType;
 
+            // The controller type stays in the sub-port, the keys can be in the main port
+            port = GetOrCreateContainer(systemSection, GetKeysPort(portSection, mesenSystem));
+            mapping = GetOrCreateContainer(port, "Mapping1");
+
             if (mesenSystem == "Nes" || mesenSystem == "Sms")
             {
                 if (portSection == "Port1A")
@@ -390,7 +394,7 @@ namespace EmulatorLauncher
                     v[w] = SdlToKeyCode(a.Id).ToString().ToInteger();
                 }
                 else
-                    v[w] = "Unbound";
+                    v[w] = 0;
             };
 
             if (mesenSystem == "Nes" || mesenSystem == "Gameboy")
@@ -506,6 +510,24 @@ namespace EmulatorLauncher
             {
                 WriteHotkeys(pref, 0, false, false, inputKeyMappingDefault, mesenSystem);
             }
+        }
+
+        // With a multitap, Mesen reads the keys of the first sub-ports from the main ports
+        private static string GetKeysPort(string portSection, string mesenSystem)
+        {
+            switch (portSection)
+            {
+                case "Port1A":
+                    return "Port1";
+                case "Port1B":
+                    return mesenSystem == "Nes" ? "Port2" : portSection;
+                case "Port2A":
+                    return "Port2";
+                case "ExpPortA":
+                    return "ExpPort";
+            }
+
+            return portSection;
         }
 
         private string DefinePortToUse(int playerIndex, string mesenSystem)
@@ -669,7 +691,10 @@ namespace EmulatorLauncher
             }
             else if (mesenSystem == "Gameboy" || mesenSystem == "Gba")
             {
-                return "Controller";
+                if (playerIndex == 1)
+                    return "Controller";
+
+                return _gbLinkCable && playerIndex == 2 ? "LinkedController" : null;
             }
             else if (mesenSystem == "Sms")
             {
@@ -712,7 +737,7 @@ namespace EmulatorLauncher
         {
             if (mesenSystem == "Nes")
             {
-                if (SystemConfig.isOptSet("mesen_nes_multitap") && (!string.IsNullOrEmpty(SystemConfig["mesen_nes_multitap"]) || SystemConfig["mesen_nes_multitap"] != "none"))
+                if (SystemConfig.isOptSet("mesen_nes_multitap") && SystemConfig["mesen_nes_multitap"] != "none")
                     return "Port1A";
                 else
                     return "Port1";
@@ -949,7 +974,7 @@ namespace EmulatorLauncher
 
         static readonly List<string> nesPorts = new List<string>() { "Port1", "Port2", "ExpPort", "Port1A", "Port1B", "Port1C", "Port1D", "ExpPortA", "ExpPortB", "ExpPortC", "ExpPortD", "MapperInput" };
         static readonly List<string> snesPorts = new List<string>() { "Port1", "Port2", "Port1A", "Port1B", "Port1C", "Port1D", "Port2A", "Port2B", "Port2C", "Port2D" };
-        static readonly List<string> gbPorts = new List<string>() { "Controller" };
+        static readonly List<string> gbPorts = new List<string>() { "Controller", "LinkedController" };
         static readonly List<string> gbaPorts = new List<string>() { "Controller" };
         static readonly List<string> cvPorts = new List<string>() { "Port1", "Port2" };
         static readonly List<string> pcePorts = new List<string>() { "Port1", "Port1A", "Port1B", "Port1C", "Port1D", "Port1E" };
@@ -988,7 +1013,7 @@ namespace EmulatorLauncher
             { "Cv", 2 },
             { "Nes", 8 },
             { "Snes", 8 },
-            { "Gameboy", 1 },
+            { "Gameboy", 2 },
             { "Gba", 1 },
             { "PcEngine", 5 },
             { "Sms", 2 }
