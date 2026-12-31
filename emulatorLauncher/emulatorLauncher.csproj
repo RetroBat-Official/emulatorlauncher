@@ -739,6 +739,7 @@
     <Compile Include="Generators\Xenia.Generator.cs" />
     <Compile Include="Generators\Xm6pro.Generator.cs" />
     <Compile Include="Midi\MidiSynth.cs" />
+    <Compile Include="Shaders\ShaderOverlay.cs" />
     <Compile Include="Generators\Xroar.Generator.cs" />
     <Compile Include="Generators\Yabasanshiro.Generator.cs" />
     <Compile Include="Generators\Yabasanshiro.Controllers.cs">
