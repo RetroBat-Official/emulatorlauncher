@@ -78,18 +78,14 @@ namespace EmulatorLauncher.Common.FileFormats
                     if (string.IsNullOrEmpty(systemName))
                         continue;
 
-                    foreach (XElement setting in system.Elements("setting"))
+                    ret.ImportGameSettings(system, systemName);
+
+                    foreach (XElement game in system.Elements("game"))
                     {
-                        string name = (string)setting.Attribute("name");
-                        string game = (string)setting.Attribute("game");
-                        string value = (string)setting.Attribute("value");
-
-                        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value))
-                            continue;
-
                         // Same game name as EmulationStation (FileData::getConfigurationName)
-                        string prefix = string.IsNullOrEmpty(game) ? systemName : systemName + "[\"" + game.Replace("=", "").Replace("#", "") + "\"]";
-                        ret[prefix + "." + name] = value;
+                        string gameName = ((string)game.Attribute("name") ?? "").Replace("=", "").Replace("#", "");
+                        if (!string.IsNullOrEmpty(gameName))
+                            ret.ImportGameSettings(game, systemName + "[\"" + gameName + "\"]");
                     }
                 }
             }
@@ -99,6 +95,18 @@ namespace EmulatorLauncher.Common.FileFormats
             }
 
             return ret;
+        }
+
+        private void ImportGameSettings(XElement node, string prefix)
+        {
+            foreach (XElement setting in node.Elements("setting"))
+            {
+                string name = (string)setting.Attribute("name");
+                string value = (string)setting.Attribute("value");
+
+                if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(value))
+                    this[prefix + "." + name] = value;
+            }
         }
 
         private readonly static string EmptyLine = "------------EmptyLine----------------";
