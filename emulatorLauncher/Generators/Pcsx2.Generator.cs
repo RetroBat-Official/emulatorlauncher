@@ -954,7 +954,7 @@ namespace EmulatorLauncher
                     ini.WriteValue("EmuCore/GS", "UserHacks_TCOffsetY", "0");
                 }
                 // Automate hacks if any is activated
-                var userhacks = SystemConfig.Where(c => c.Name.StartsWith("ps2.UserHacks")).ToList();
+                var userhacks = SystemConfig.Where(c => c.Name.StartsWith("UserHacks_", StringComparison.OrdinalIgnoreCase)).ToList();
                 if (userhacks.Count > 0 && userhacks.Any(c => c.Value != "0"))
                     ini.WriteValue("EmuCore/GS", "UserHacks", "true");
 
