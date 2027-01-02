@@ -5328,10 +5328,22 @@ namespace EmulatorLauncher.Libretro
             if (core != "np2kai")
                 return;
 
+            // Emulated hardware
             BindFeature(coreSettings, "np2kai_model", "np2kai_model", "PC-9801VX");
+            BindFeature(coreSettings, "np2kai_ExMemory", "np2kai_ExMemory", "3");
+            BindFeature(coreSettings, "np2kai_cpu_feature", "np2kai_cpu_feature", "Intel 80386");
+            BindFeature(coreSettings, "np2kai_clk_mult", "np2kai_clk_mult", "4");
+            BindBoolFeature(coreSettings, "np2kai_FastMC", "np2kai_FastMC", "ON", "OFF");
+            BindFeature(coreSettings, "np2kai_drive", "np2kai_drive", "FDD2");
+
+            // Audio
+            BindFeature(coreSettings, "np2kai_SNDboard", "np2kai_SNDboard", "PC9801-86");
 
             // Controls
             BindFeature(coreSettings, "np2kai_joymode", "np2kai_joymode", "OFF");
+            BindFeature(coreSettings, "np2kai_stick2mouse", "np2kai_stick2mouse", "R-stick");
+            BindFeature(coreSettings, "np2kai_keyboard", "np2kai_keyboard", "Ja");
+            BindFeature(coreSettings, "np2kai_joynp2menu", "np2kai_joynp2menu", "L2");
         }
 
         private void ConfigureO2em(ConfigFile retroarchConfig, ConfigFile coreSettings, string system, string core)
