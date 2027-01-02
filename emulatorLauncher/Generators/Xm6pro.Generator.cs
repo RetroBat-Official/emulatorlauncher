@@ -3,6 +3,7 @@ using EmulatorLauncher.Common.FileFormats;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 
@@ -20,6 +21,12 @@ namespace EmulatorLauncher
 
         private MidiSynth _midiSynth;
         private string _savedResetCmd;
+
+        // Video modes of the X68000 used by almost all games
+        private static readonly Size[] _videoModes = new Size[] { new Size(256, 256), new Size(512, 512), new Size(768, 512) };
+
+        private string _shaderPreset; // Drawn by ShaderOverlay, XM6 has no shaders
+        private bool _fullscreen;
 
         public Xm6proGenerator()
         {
@@ -53,6 +60,11 @@ namespace EmulatorLauncher
                 _bezelFileInfo = BezelFiles.GetBezelFiles(system, rom, resolution, emulator);
 
             _resolution = resolution;
+            _fullscreen = fullscreen;
+
+            _shaderPreset = SystemShaders.GetSlangPreset();
+            if (_shaderPreset != null && !ShaderOverlay.IsAvailable())
+                _shaderPreset = null;
 
             SetupConfiguration(path, fullscreen, disks);
 
@@ -178,13 +190,20 @@ namespace EmulatorLauncher
                     bool stretchToScreen = SystemConfig.getOptBoolean("68k_stretch");
                     ini.WriteValue("Display", "FullScreenStretch", "1");
                     ini.WriteValue("Display", "FullScreenRescale", "1");
-                    ini.WriteValue("Display", "FullScreenMaximum", stretchToScreen ? "1" : "0");
+                    ini.WriteValue("Display", "FullScreenMaximum", stretchToScreen && _shaderPreset == null ? "1" : "0"); // Stretched by the shader if there is one
 
                     BindBoolIniFeature(ini, "Display", "Scanlines", "68k_scanlines", "1", "0"); // Works with few games
                     BindBoolIniFeature(ini, "Display", "Smoothing", "68k_smooth", "1", "0");
 
+                    // A shader needs the exact pixels of the game, and nothing else in the window
+                    if (_shaderPreset != null)
+                    {
+                        ini.WriteValue("Display", "Scanlines", "0");
+                        ini.WriteValue("Display", "Smoothing", "0");
+                    }
+
                     // Status bar (window) and info bar (full screen): floppy names, drive lamps, speed
-                    string showInfo = SystemConfig.getOptBoolean("68k_statusbar") ? "1" : "0";
+                    string showInfo = SystemConfig.getOptBoolean("68k_statusbar") && _shaderPreset == null ? "1" : "0";
                     ini.WriteValue("Window", "StatusBar", showInfo);
                     ini.WriteValue("Display", "InfoFilesF", showInfo);
                     ini.WriteValue("Display", "InfoLampsF", showInfo);
@@ -312,6 +331,29 @@ namespace EmulatorLauncher
             }
         }
 
+        /// <summary>
+        /// Prepares the shader, displayed when XM6 opens its window. Null if there is none.
+        /// </summary>
+        private ShaderOverlay StartShader(FakeBezelFrm bezel, ProcessStartInfo path)
+        {
+            if (_shaderPreset == null)
+                return null;
+
+            var screen = _fullscreen ? GetTargetScreenResolution() : null;
+            bool stretch = SystemConfig.getOptBoolean("68k_stretch") && screen != null;
+
+            var shader = new ShaderOverlay()
+            {
+                Preset = _shaderPreset,
+                Aspect = stretch ? new Size(screen.Width, screen.Height) : new Size(4, 3),
+                BezelPath = bezel?.BezelPath,
+                Modes = _videoModes,
+                FullscreenSize = screen == null ? Size.Empty : new Size(screen.Width, screen.Height)
+            };
+
+            return shader.Start(Path.GetFileNameWithoutExtension(path.FileName)) ? shader : null;
+        }
+
         public override int RunAndWait(ProcessStartInfo path)
         {
             string iniFile = Path.Combine(path.WorkingDirectory, "XM6.ini");
@@ -329,8 +371,11 @@ namespace EmulatorLauncher
                 if (_bezelFileInfo != null)
                     bezel = _bezelFileInfo.ShowFakeBezel(_resolution);
 
+                ShaderOverlay shader = StartShader(bezel, path);
+
                 int ret = base.RunAndWait(path);
 
+                shader?.Stop();
                 bezel?.Dispose();
 
                 if (ret == 1)

@@ -67,6 +67,7 @@ namespace EmulatorLauncher
             try
             {
                 var bitmap = new Bitmap(System.Drawing.Bitmap.FromFile(bitmapPath), resX, resY);
+                BezelPath = bitmapPath;
                 return SelectBitmap(bitmap, 255);
             }
             catch (Exception ex)
@@ -146,6 +147,13 @@ namespace EmulatorLauncher
         #endregion
 
         public Rectangle ViewPort { get; set; }
+
+        /// <summary>
+        /// Displayed picture, stretched to the size of the bezel
+        /// </summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Browsable(false)]
+        public string BezelPath { get; private set; }
     }
 
     public partial class FakeBezelBackgroundFrm : Form
